@@ -41,7 +41,74 @@ function wood(c, t, sky, tints, wind) {
   c.drawImage(pines("b" + tints[1], 23, tints[1], 830, 330, 62), -p * .6, 0); fog(c, tints[3], 880, t + 40, .16);
   c.drawImage(pines("c" + tints[2], 37, tints[2], 1010, 640, 250), -p, 0);
 }
+// A steam train in the snow. Stopped with its lamp on, or (going = 1) rolling home under the moon.
+const coach = () => once("coach", () => { const v = layer(400, 200), k = v.getContext("2d"); k.fillStyle = "#4b1416"; k.beginPath(); k.roundRect(6, 30, 388, 112, [26, 26, 4, 4]); k.fill(); k.fillStyle = "#b98243"; k.fillRect(10, 104, 380, 4); k.fillStyle = "#0a0a10"; k.fillRect(0, 140, 400, 12); for (const x of [60, 110, 290, 340]) { k.beginPath(); k.arc(x, 160, 19, 0, TAU); k.fill(); } k.fillStyle = "#e8f0fa"; k.beginPath(); k.moveTo(4, 46); k.quadraticCurveTo(20, 18, 60, 20); k.lineTo(340, 20); k.quadraticCurveTo(380, 18, 396, 46); k.quadraticCurveTo(300, 32, 200, 40); k.quadraticCurveTo(90, 30, 4, 46); k.fill(); return v; });
+const engine = () => once("engine", () => { const v = layer(520, 260), k = v.getContext("2d"); k.fillStyle = "#10301f"; k.fillRect(10, 60, 130, 140); k.fillRect(130, 104, 300, 92); k.fillStyle = "#0c1410"; k.beginPath(); k.arc(430, 150, 47, 0, TAU); k.fill(); k.fillRect(372, 40, 36, 70); k.beginPath(); k.moveTo(360, 26); k.lineTo(420, 26); k.lineTo(408, 54); k.lineTo(372, 54); k.fill(); k.beginPath(); k.ellipse(270, 106, 30, 26, 0, Math.PI, TAU); k.fill(); k.fillStyle = "#b98243"; for (const x of [190, 250, 320]) k.fillRect(x, 104, 6, 92); k.fillRect(366, 44, 48, 6); k.fillStyle = "#ffc56e"; k.beginPath(); k.roundRect(46, 84, 58, 46, 6); k.fill(); k.fillStyle = "#0a0a10"; k.fillRect(0, 192, 470, 16); k.beginPath(); k.moveTo(452, 196); k.lineTo(512, 244); k.lineTo(440, 244); k.fill(); for (const [x, q] of [[60, 30], [140, 30], [220, 30], [330, 20], [390, 20]]) { k.fillStyle = "#0a0a10"; k.beginPath(); k.arc(x, 244 - q, q, 0, TAU); k.fill(); k.strokeStyle = "#7c2022"; k.lineWidth = 4; k.beginPath(); k.arc(x, 244 - q, q * .62, 0, TAU); k.stroke(); } k.fillStyle = "#e8f0fa"; k.beginPath(); k.moveTo(0, 66); k.quadraticCurveTo(74, 36, 150, 66); k.quadraticCurveTo(80, 56, 0, 66); k.fill(); return v; });
+function railway(c, t, going) {
+  wood(c, going ? t * 5 : t * .5, ["#050b1c", "#10264a", "#46607c"], ["#27405a", "#12253a", "#0a1828", "150,180,210"], 14);
+  lit(c, () => { dab(c, "190,210,240", 1560, 190, 420, .34); dab(c, "255,250,235", 1560, 190, 70, 1); dab(c, "255,250,235", 1560, 190, 58, 1); });
+  const y = 900, g = c.createLinearGradient(0, y - 6, 0, H); g.addColorStop(0, "#7c98b5"); g.addColorStop(.3, "#35506c"); g.addColorStop(1, "#0a1626"); c.fillStyle = g; c.fillRect(0, y, W, H); c.fillStyle = "#1a120d"; for (let x = -60 - (going ? t * 130 % 60 : 0); x < W + 60; x += 60) c.fillRect(x, y, 34, 9); c.fillStyle = "#93a7bb"; c.fillRect(0, y - 4, W, 5);
+  const nose = going ? 900 + t * 46 : 1470, bob = going ? Math.abs(Math.sin(t * 9)) * 2 : 0, f = .86 + .1 * Math.sin(t * 5), ex = nose - 470, cars = [1, 2, 3, 4, 5].map(i => ex - 404 * i + 4);
+  for (const x of cars) { if (x < -420) continue; c.drawImage(coach(), x, y - 180 - bob, 400, 200); c.fillStyle = `rgba(255,196,105,${f})`; for (let i = 0; i < 6; i++) { c.beginPath(); c.roundRect(x + 30 + i * 59, y - 126 - bob, 42, 40, 7); c.fill(); } }
+  c.drawImage(engine(), ex, y - 248 - bob);
+  for (let i = 0; i < 16; i++) { const k = (t * (going ? .3 : .12) + i / 16) % 1; dab(c, "205,216,232", ex + 390 - k * (going ? 620 : 130) + Math.sin(i * 2.3) * 22, y - 226 - k * (going ? 210 : 330), 34 + k * 130, .42 * (1 - k)); }
+  lit(c, () => { for (const x of cars) dab(c, "255,160,70", x + 200, y - 96, 260, .3 * f, 130), dab(c, "255,170,80", x + 200, y + 40, 260, .3 * f, 44); dab(c, "255,220,150", ex + 474, y - 100, 62, 1); dab(c, "255,214,140", ex + 780, y - 70, 430, .42, 120); });
+  snow(c, t * (going ? 1.6 : 1), going ? -170 : 14);
+}
 const ART = {
+  // The railway pictures. Each one matches a line the storyteller says.
+  train(c, t) { railway(c, t, 0); },
+  homeward(c, t) { railway(c, t, 1); },
+  carriage(c, t) { // inside a train: lamps, seats, and snow at the windows
+    grad(c, "#0d0503", "#2a1108", "#160804"); const r = rnd(21), sky = once("csky", () => { const v = layer(), k = v.getContext("2d"); k.drawImage(pines("cw", 17, "#14263c", 700, 260, 60), 0, 0); return v; });
+    for (let i = 0; i < 4; i++) { const x = 90 + i * 450, y = 545, w = 390, h = 265;
+      c.save(); c.beginPath(); c.roundRect(x, y, w, h, 34); c.clip(); const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, "#0c1b34"); g.addColorStop(1, "#46627f"); c.fillStyle = g; c.fillRect(x, y, w, h); c.drawImage(sky, 0, 60);
+      for (let j = 0; j < 34; j++) dab(c, "235,242,255", x + (r() * w + t * 9) % w, y + (r() * h + t * (22 + r() * 40)) % h, 5 + r() * 9, .85); c.restore();
+      c.strokeStyle = "#7a4a1f"; c.lineWidth = 16; c.beginPath(); c.roundRect(x, y, w, h, 34); c.stroke(); c.strokeStyle = "#c98f45"; c.lineWidth = 3; c.beginPath(); c.roundRect(x - 9, y - 9, w + 18, h + 18, 42); c.stroke();
+      for (const s of [0, 1]) { c.fillStyle = s ? "#6b1a1c" : "#7c2022"; const cx = s ? x + w - 34 : x - 18; c.beginPath(); c.moveTo(cx, y - 24); c.lineTo(cx + 52, y - 24); c.quadraticCurveTo(cx + (s ? 10 : 42), y + 170, cx + (s ? 52 : 0), y + h + 14); c.lineTo(cx + (s ? 60 : -8), y + h + 14); c.fill(); }
+    }
+    c.fillStyle = "#3a1a0b"; c.fillRect(0, 838, W, 14); c.fillStyle = "#b47a35"; c.fillRect(0, 834, W, 4);
+    for (let i = 0; i < 5; i++) { const x = -110 + i * 450; c.fillStyle = "#5a1517"; c.beginPath(); c.roundRect(x, 800, 300, 330, 46); c.fill(); c.strokeStyle = "#8d2c2a"; c.lineWidth = 6; c.beginPath(); c.roundRect(x + 16, 816, 268, 320, 36); c.stroke(); }
+    lit(c, () => { for (let i = 0; i < 5; i++) { const x = 60 + i * 450, sw = Math.sin(t * 1.1 + i * .5) * 9, f = .85 + .1 * Math.sin(t * 7 + i * 2); dab(c, "255,160,70", x + sw, 640, 330, .5 * f); dab(c, "255,214,140", x + sw, 628, 62, .95 * f, 74); } });
+    for (let i = 0; i < 5; i++) { const x = 60 + i * 450 + Math.sin(t * 1.1 + i * .5) * 9; c.fillStyle = "#b47a35"; c.beginPath(); c.moveTo(x - 34, 590); c.lineTo(x + 34, 590); c.lineTo(x + 18, 560); c.lineTo(x - 18, 560); c.fill(); c.fillRect(x - 3, 520, 6, 42); }
+  },
+  monster(c, t) { // a train window, and what everybody imagines is outside it
+    grad(c, "#080302", "#1c0b06", "#0b0403"); const x = 420, y = 545, w = 1080, h = 465, grow = 1 + t * .02;
+    c.save(); c.beginPath(); c.roundRect(x, y, w, h, 50); c.clip(); const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, "#1b2f52"); g.addColorStop(1, "#8aa6c4"); c.fillStyle = g; c.fillRect(x, y, w, h); lit(c, () => dab(c, "210,225,255", 1010, 700, 560, .55));
+    const beast = once("beast", () => { const v = layer(1300, 900), k = v.getContext("2d"); k.filter = "blur(3px)"; k.fillStyle = k.strokeStyle = "#070d1a"; k.lineJoin = k.lineCap = "round";
+      for (const s of [-1, 1]) { k.save(); k.translate(650, 470); k.scale(s, 1); // wings
+        k.beginPath(); k.moveTo(60, 60); k.lineTo(250, -210); k.lineTo(590, -330); k.quadraticCurveTo(520, -190, 545, -60); k.quadraticCurveTo(450, -90, 405, 60); k.quadraticCurveTo(320, 0, 270, 150); k.quadraticCurveTo(190, 90, 90, 220); k.fill(); k.restore(); }
+      k.beginPath(); k.ellipse(650, 660, 190, 270, 0, 0, TAU); k.fill(); // body
+      k.lineWidth = 110; k.beginPath(); k.moveTo(650, 520); k.bezierCurveTo(740, 400, 580, 330, 630, 220); k.stroke(); // neck
+      k.beginPath(); k.ellipse(610, 190, 100, 66, -.12, 0, TAU); k.fill(); k.beginPath(); k.moveTo(560, 150); k.lineTo(400, 200); k.lineTo(418, 226); k.lineTo(560, 232); k.fill(); k.beginPath(); k.moveTo(570, 238); k.lineTo(420, 262); k.lineTo(590, 282); k.fill(); // jaws
+      for (const [a, b] of [[640, 700], [680, 770]]) { k.beginPath(); k.moveTo(a - 22, 150); k.lineTo(b, 40); k.lineTo(a + 26, 160); k.fill(); } // horns
+      for (let i = 0; i < 5; i++) { k.beginPath(); k.moveTo(436 + i * 26, 226); k.lineTo(445 + i * 26, 246); k.lineTo(454 + i * 26, 226); k.fill(); }
+      return v; });
+    const bw = 570 * grow, bh = 395 * grow; c.globalAlpha = .9; c.drawImage(beast, 960 - bw / 2 + Math.sin(t * .8) * 16, 1015 - bh * .96, bw, bh); c.globalAlpha = 1;
+    const r = rnd(8); for (let i = 0; i < 60; i++) dab(c, "240,246,255", x + (r() * w + t * 14) % w, y + (r() * h + t * (26 + r() * 50)) % h, 5 + r() * 11, .8); c.restore();
+    c.strokeStyle = "#5d3516"; c.lineWidth = 40; c.beginPath(); c.roundRect(x, y, w, h, 50); c.stroke(); c.strokeStyle = "#b98243"; c.lineWidth = 5; c.beginPath(); c.roundRect(x - 22, y - 22, w + 44, h + 44, 66); c.stroke(); c.fillStyle = "#5d3516"; c.fillRect(952, y, 16, h);
+    for (const s of [0, 1]) { c.save(); if (s) { c.translate(W, 0); c.scale(-1, 1); } const q = c.createLinearGradient(230, 0, 520, 0); for (let i = 0; i <= 6; i++) q.addColorStop(i / 6, i % 2 ? "#3c0d10" : "#7a1f22"); c.fillStyle = q; c.beginPath(); c.moveTo(250, 515); c.lineTo(560, 515); c.quadraticCurveTo(520, 760, 400 + Math.sin(t) * 4, H); c.lineTo(230, H); c.fill(); c.restore(); }
+    lit(c, () => { const f = .8 + .14 * Math.sin(t * 8.3); dab(c, "255,150,60", 130, 800, 420, .5 * f); dab(c, "255,150,60", W - 130, 800, 420, .5 * f); });
+  },
+  lastcar(c, t) { // the back of the train, red lamp glowing, snow all round
+    wood(c, t * .4, ["#050b1c", "#0f2340", "#3b5570"], ["#27405a", "#12253a", "#0b1a2b", "150,180,210"], 14); const x = 960, y = 572;
+    const g = c.createLinearGradient(0, 880, 0, H); g.addColorStop(0, "#5d7a99"); g.addColorStop(1, "#13243a"); c.fillStyle = g; c.beginPath(); c.ellipse(960, 1300, 1800, 400, 0, 0, TAU); c.fill();
+    for (let i = 0; i < 6; i++) { const k = i / 5, q = 915 + k * k * 150, w = 170 + k * 190; c.fillStyle = "#1c130e"; c.fillRect(960 - w, q, w * 2, 8 + k * 16); } c.strokeStyle = "#8fa3b8"; c.lineWidth = 9; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(960 + s * 118, 910); c.lineTo(960 + s * 250, H); c.stroke(); }
+    c.fillStyle = "#220a0b"; c.fillRect(x - 200, 860, 400, 46); for (const s of [-1, 1]) { c.fillStyle = "#0b0b10"; c.fillRect(x + s * 125 - 26, 880, 52, 44); }
+    c.fillStyle = "#5c1719"; c.beginPath(); c.roundRect(x - 230, y, 460, 298, [70, 70, 6, 6]); c.fill(); c.strokeStyle = "#c08a3e"; c.lineWidth = 5; c.beginPath(); c.roundRect(x - 212, y + 18, 424, 264, [56, 56, 4, 4]); c.stroke();
+    c.fillStyle = "#eaf1fa"; c.beginPath(); c.moveTo(x - 250, y + 34); c.quadraticCurveTo(x - 190, y - 34, x, y - 36); c.quadraticCurveTo(x + 190, y - 34, x + 250, y + 34); c.quadraticCurveTo(x + 150, y + 4, x + 60, y + 14); c.quadraticCurveTo(x - 60, y - 2, x - 130, y + 16); c.fill();
+    const f = .88 + .12 * Math.sin(t * 5); c.fillStyle = "#3b0f10"; c.fillRect(x - 56, y + 60, 112, 224); c.fillStyle = `rgba(255,196,110,${f})`; for (const [a, b, w, h] of [[-176, 80, 90, 110], [86, 80, 90, 110], [-38, 80, 76, 100]]) { c.beginPath(); c.roundRect(x + a, y + b, w, h, 12); c.fill(); }
+    c.fillStyle = "#2b0c0b"; c.beginPath(); c.ellipse(x + 131, y + 150, 24, 28, 0, 0, TAU); c.fill(); c.fillRect(x + 100, y + 174, 62, 16); c.beginPath(); c.moveTo(x + 128, y + 126); c.quadraticCurveTo(x + 150, y + 92 + Math.sin(t * 3) * 3, x + 166, y + 112); c.lineTo(x + 140, y + 130); c.fill(); // somebody in there has a plume in his hat
+    c.strokeStyle = "#c08a3e"; c.lineWidth = 7; c.beginPath(); c.moveTo(x - 220, 872); c.lineTo(x - 220, 806); c.lineTo(x - 70, 806); c.moveTo(x + 70, 806); c.lineTo(x + 220, 806); c.lineTo(x + 220, 872); for (const d of [-180, -145, -110, 110, 145, 180]) { c.moveTo(x + d, 806); c.lineTo(x + d, 868); } c.stroke();
+    lit(c, () => { dab(c, "255,160,70", x, y + 130, 420, .42 * f); dab(c, "255,160,70", x, 960, 460, .26 * f, 90); const b = .6 + .4 * Math.sin(t * 2.2); for (const s of [-1, 1]) { dab(c, "255,40,30", x + s * 205, y + 232, 130, .75 * b); dab(c, "255,170,150", x + s * 205, y + 232, 22, 1); } }); snow(c, t);
+  },
+  eyes(c, t) { // out in the dark. Something looks back
+    grad(c, "#02050c", "#081424", "#1b2f47"); c.drawImage(pines("e1", 23, "#0a1626", 800, 420, 62), -t * 3, 0); fog(c, "130,160,195", 800, t * 2, .16);
+    const g = c.createLinearGradient(0, 850, 0, H); g.addColorStop(0, "#344e69"); g.addColorStop(1, "#0a1626"); c.fillStyle = g; c.beginPath(); c.ellipse(960, 1330, 1900, 460, 0, 0, TAU); c.fill();
+    c.strokeStyle = "#6f879f"; c.lineWidth = 7; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(960 + s * 26, 870); c.lineTo(960 + s * 330, H); c.stroke(); } for (let i = 0; i < 6; i++) { const k = i / 5, q = 880 + k * k * 180, w = 44 + k * k * 300; c.fillStyle = "#0c1119"; c.fillRect(960 - w, q, w * 2, 5 + k * 14); }
+    const a = ease((t - 2.2) / 1.6), blink = t % 3.7 > 3.5 ? .08 : 1; lit(c, () => { dab(c, "255,190,70", 960, 790, 300, .24 * a); for (const s of [-1, 1]) { dab(c, "255,196,80", 960 + s * 40, 790, 66, .85 * a * blink); dab(c, "255,250,215", 960 + s * 40, 790, 22, a, 26 * blink); } });
+    fog(c, "150,175,205", 930, t * 3, .13); snow(c, t, 40);
+  },
   house(c, t) { // a lit house, far off in the snow
     wood(c, t, ["#050b1c", "#0f2340", "#3b5570"], ["#27405a", "#12253a", "#040a14", "150,180,210"], 14);
     lit(c, () => { dab(c, "190,210,240", 1500, 210, 420, .34); dab(c, "255,250,235", 1500, 210, 74, 1); dab(c, "255,250,235", 1500, 210, 60, 1); });
@@ -111,8 +178,8 @@ function drawCard(c, card, t) {
   c.globalAlpha = a * .8; c.fillStyle = "#d8ad62"; const w = 250 * a; c.fillRect(W / 2 - w - 22, y + 70, w, 2); c.fillRect(W / 2 + 22, y + 70, w, 2); c.save(); c.translate(W / 2, y + 71); c.rotate(Math.PI / 4); c.fillRect(-6, -6, 12, 12); c.restore(); c.globalAlpha = 1;
   grain(c, .13);
 }
-function drawCredits(c, list, t, dur) {
-  scenery(c, "house", t + 12); c.fillStyle = "rgba(2,5,12,.62)"; c.fillRect(0, 0, W, H); c.drawImage(edge(), 0, 0);
+function drawCredits(c, list, t, dur, art = "house") {
+  scenery(c, art, t + 12); c.fillStyle = "rgba(2,5,12,.62)"; c.fillRect(0, 0, W, H); c.drawImage(edge(), 0, 0);
   const gap = 104, tall = 330 + list.length * gap, y0 = H - Math.min(1, t / (dur - 2.5)) * (H / 2 + tall / 2);
   words(c, "The Players", y0 + 120, 120, "#e9c27a", 1, SERIF, 4);
   list.forEach((p, i) => { const y = y0 + 270 + i * gap; c.textAlign = "right"; c.fillStyle = "#cdbb94"; c.font = `54px ${ITAL}`; c.fillText(p.character || "Themselves", W / 2 - 40, y); c.textAlign = "left"; c.fillStyle = "#fff6e0"; c.font = `58px ${SERIF}`; c.fillText(p.name, W / 2 + 40, y); });
@@ -183,7 +250,9 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
       if (s.kind === "card") { s.lead = s.title ? 1.9 : .6; s.len = Math.max(s.title ? 6 : 3, s.lead + s.voices.reduce((a, v) => a + v.audio.duration + .3, 0) + (s.title ? 1.4 : .7)); }
     }
     await loadPics(steps);
-    steps.push({ kind: "credits", len: 7 + plan.credits.length * .9 });
+    const ending = steps.filter(s => s.kind === "card" && s.art).pop()?.art; // the credits roll over the last picture
+    steps.push({ kind: "credits", art: ending, len: 7 + plan.credits.length * .9 });
+    for (const s of steps) if (s.kind === "card" && s.art && !ART[s.art] && !PICS[s.pic]) throw new Error(`the picture "${s.art}" hasn't been drawn yet. Tell Claude`);
 
     // Straight cuts inside a conversation, gentle fades everywhere else.
     steps.forEach((s, i) => { s.cutIn = s.kind === "clip" && steps[i - 1]?.kind === "clip"; s.cutOut = s.kind === "clip" && steps[i + 1]?.kind === "clip"; });
@@ -217,13 +286,13 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
       if (!cur) { c.fillStyle = "#000"; c.fillRect(0, 0, W, H); return; }
       const s = cur, t = s.kind === "clip" ? Math.max(0, s.v.currentTime - s.in) : (performance.now() - t0) / 1000;
       if (s.kind === "card") drawCard(c, s, t);
-      else if (s.kind === "credits") drawCredits(c, plan.credits, t, s.len);
+      else if (s.kind === "credits") drawCredits(c, plan.credits, t, s.len, s.art);
       else {
         const v = s.v, vw = v.videoWidth, vh = v.videoHeight; if (!vw && s.cutOut) return; c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
         if (vw) { const k = (vw >= vh ? Math.max : Math.min)(W / vw, H / vh), w = vw * k, h = vh * k; c.drawImage(v, (W - w) / 2, (H - h) / 2, w, h); }
         age(c);
-        if (s.caption && t < 4.2) { // a name only where it is part of the joke, and never the actor's
-          c.save(); c.globalAlpha = ease(Math.min(t - .3, 4.2 - t) / .8); const g = c.createLinearGradient(0, 760, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.7)"); c.fillStyle = g; c.fillRect(0, 760, W, 320);
+        const gone = Math.min(4.2, s.len); if (s.caption && t < gone) { // the character's name, once, documentary style. Never the actor's
+          c.save(); c.globalAlpha = ease(Math.min(t - .3, gone - t) / .8); const g = c.createLinearGradient(0, 760, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.7)"); c.fillStyle = g; c.fillRect(0, 760, W, 320);
           c.textAlign = "left"; c.shadowColor = "#000"; c.shadowBlur = 18; c.fillStyle = "#f3d69a"; c.font = `104px ${SERIF}`; const [big, small] = s.caption.split("|"); c.fillText(big, 110, small ? 946 : 1000); if (small) { c.fillStyle = "#fff6e0"; c.font = `50px ${ITAL}`; c.fillText(small, 114, 1010); } c.restore();
         }
       }
@@ -289,5 +358,5 @@ async function pack(plan, say) {
 <h2>The order</h2><table><tr><th>No.</th><th>What</th><th>What to do</th></tr>${rows.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</table></html>`);
   say("Zipping it up", 1); return zip.generateAsync({ type: "blob", compression: "STORE" });
 }
-return { make, pack, drawCard, measure, tighten };
+return { drawCredits, make, pack, drawCard, measure, tighten };
 })();
