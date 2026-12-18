@@ -72,7 +72,9 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 #v-phone.full #pSide{position:absolute;inset:0;width:auto;pointer-events:none;padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 14px) calc(env(safe-area-inset-left) + 14px)}
 #v-phone.full #pSide button{pointer-events:auto}
 #v-phone.full #pState,#v-phone.full #pUp,#v-phone.full #pWho{display:none}
-#v-phone.full #pMenu{background:#0007;border-color:transparent}
+#pNav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+#pNav button{min-height:40px;padding:2px 11px;font-size:14px;font-weight:600;opacity:.7}
+#v-phone.full #pNav button{background:#0007;border-color:transparent;opacity:.85}
 #v-phone.full #pCtl{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px}
 #v-phone.full .rec{background:#000a;border-radius:20px;padding:6px 14px;color:#fff}
 #v-phone.full #pTurn{top:calc(env(safe-area-inset-top) + 66px)}
@@ -119,7 +121,7 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 <div id="pStage"><video id="cam" playsinline autoplay muted></video><video id="rev" class="hidden" playsinline controls></video>
 <div id="pTurn" class="hidden">Turn the phone sideways for a widescreen film</div>
 <div id="pSheet"><h1 id="pTitle">Choose your name</h1><div id="pPeople" class="grid"></div><div id="pKey"><span><i style="background:var(--gold)"></i>Awaiting their masterpiece</span><span><i style="background:#4fd18b"></i>Masterpiece complete</span></div><div id="pScenes" class="row" style="margin-top:12px"></div><p id="pNote" class="mute" style="font-size:14px">Keep this screen on. Only kept takes are saved; they upload in the background.</p></div></div>
-<div id="pSide"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><strong id="pWho">Pick who's on set</strong><button id="pMenu" aria-label="Menu" style="min-height:44px;padding:2px 12px;font-weight:400;opacity:.6">☰</button></div>
+<div id="pSide"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><strong id="pWho">Pick who's on set</strong><span id="pNav"><button id="pBack" aria-label="Back one step">‹ Back</button><button id="pNames" aria-label="Back to the names">Names</button><button id="pMenu" aria-label="Menu">☰</button></span></div>
 <span id="pUp" class="mute" style="font-size:14px"></span>
 <div id="pState"></div>
 <div id="pCtl" class="row"></div></div>
@@ -275,6 +277,8 @@ function renderPhone(){
  if(ph==="review"&&!blob)ctl=`<button class="big" id="again">↺ Back</button>`;
  if(ph==="recording"&&!rec)ctl=`<button class="big" id="again">↺ Reset</button>`;
  if($("pCtl").dataset.k!==ctl){$("pCtl").innerHTML=ctl;$("pCtl").dataset.k=ctl}
+ const live=!p||["countdown","recording"].includes(ph); // no way out while the camera is rolling
+ $("pNames").classList.toggle("hidden",live);$("pBack").classList.toggle("hidden",live||ph==="intro");
  const v=$("v-phone"),set0=p&&!menuOpen;
  v.classList.toggle("brief",!!set0&&["intro","kit","wrap"].includes(ph));
  v.classList.toggle("full",!!set0&&st.shot!=null&&["idle","countdown","recording"].includes(ph));
@@ -333,14 +337,25 @@ async function pump(){
  pump.on=false;renderPhone();
 }
 function pick(role){menuOpen=false;set({person:role,shot:null,phase:"intro"}).then(()=>{const f=st.list.find(s=>!s.done)||st.list[0];if(f)set({shot:f.n})})}
+// One step back: scene to the one before it, first scene to props, props to the character card. A take that hasn't been kept is dropped.
+function goBack(){
+ menuOpen=false;const ph=st.phase,i=st.list.findIndex(s=>s.n===st.shot);
+ if(ph==="review"){backToCam();return set({phase:"idle"})}
+ if(ph==="kit")return set({phase:"intro"});
+ if(ph==="wrap")return set({phase:"idle",shot:st.shot??st.list.at(-1)?.n});
+ return i>0?set({phase:"idle",shot:st.list[i-1].n}):set({phase:"kit"});
+}
+function toNames(){menuOpen=false;if(blob||busy)backToCam();set({person:null,shot:null,phase:"idle"})}
 // Anyone with a kept take has already been on set, so check before going in again.
 let sureRole="";
 function askSure(c){sureRole=c.role;$("pSureT").textContent=`${c.name} has already been on set`;$("sureYes").textContent=`Yes, I'm ${c.name}`;$("pSure").classList.remove("hidden")}
 addEventListener("beforeunload",e=>{if(queue.length){e.preventDefault();e.returnValue=""}});
 $("v-phone").addEventListener("click",e=>{
- const p=e.target.closest("[data-person]");if(p){const c=st.cast.find(c=>c.role===p.dataset.person);if(c.done)askSure(c);else pick(c.role);return}
+ const p=e.target.closest("[data-person]");if(p){const c=st.cast.find(c=>c.role===p.dataset.person);if(c.total&&c.done>=c.total)askSure(c);else pick(c.role);return}
  const s=e.target.closest("[data-shot]");if(s){menuOpen=false;set({shot:+s.dataset.shot,phase:"idle"});return}
  const id=e.target.closest("button")?.id;
+ if(id==="pBack"){goBack();return}
+ if(id==="pNames"){toNames();return}
  if(id==="pMenu"){menuOpen=!menuOpen;renderPhone();return}
  if(id==="goRec")doRecord();if(id==="stopRec")stopRec();if(id==="keep")keep();
  if(id==="again"){const redo=!!blob;backToCam();if(redo)doRecord();else set({phase:"idle"})}
