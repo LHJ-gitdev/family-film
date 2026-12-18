@@ -236,7 +236,7 @@ function drawCredits(c, list, t, dur, art = "house") {
 }
 
 // STARRING: a slowed-down turn to the camera, then a freeze and the character's name slamming in. Marked by a caption that starts with *.
-const SLOW = .75, HOLD = 1.2, TURN = 3.2; // playback speed, seconds frozen, most seconds of the take used
+const HOLD = 1.2, TURN = 2.9; // seconds frozen, most seconds of the take used. Plays at 75% speed, or slower if somebody rushed it
 function starTitle(c, s, t) {
   const g = c.createLinearGradient(0, 560, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(8,3,1,.88)"); c.fillStyle = g; c.fillRect(0, 560, W, 520);
   if (s.bill) words(c, s.bill, 130, 76, "#f3d69a", ease(Math.min(t / .4, (s.len - t) / .3)), ITAL, 8);
@@ -287,12 +287,12 @@ function score(ctx, out) {
 }
 
 // In a conversation, cut the dead air either side of the words so replies come quickly.
-function tighten(buf, from, to) {
+function tighten(buf, from, to, lead = .45, tail = .8) {
   const sr = buf.sampleRate, win = Math.floor(sr * .05), n = Math.floor((Math.min(to, buf.duration) - from) / .05), r = new Float32Array(Math.max(0, n)), m = measure(buf, from, to), d = buf.getChannelData(m.r > m.l ? 1 : 0);
   for (let i = 0; i < n; i++) { let q = 0, a = Math.floor(from * sr) + i * win; for (let k = 0; k < win; k += 2) q += (d[a + k] || 0) ** 2; r[i] = Math.sqrt(q / (win / 2)); }
   const top = Math.max(...r), on = top * .14; let a = 0, b = n - 1; const talk = i => r[i] > on && r[i + 1] > on;
   while (a < n - 1 && !talk(a)) a++; while (b > a && !(r[b] > on && r[b - 1] > on)) b--;
-  return m.silent || b - a < 6 ? [from, to] : [Math.max(from, from + a * .05 - .45), Math.min(to, from + b * .05 + .8)];
+  return m.silent || b - a < 6 ? [from, to] : [Math.max(from, from + a * .05 - lead), Math.min(to, from + b * .05 + tail)];
 }
 
 const TYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d0028,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"];
@@ -310,7 +310,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
   const steps = plan.steps.map(s => ({ ...s })), report = [];
   delete memo.crash; const stars = steps.filter(s => s.kind === "clip" && s.caption?.startsWith("*"));
   stars.forEach((s, i) => { s.star = s.caption.slice(1).trim(); s.caption = ""; s.snappy = false; s.bill = i === 0 ? "Starring" : i === stars.length - 1 ? "and" : ""; s.no = i; });
-  const starTime = (s, a, b) => { s.in = a; s.outAt = Math.min(b, a + TURN); s.hit = (s.outAt - a) / SLOW; s.len = s.hit + HOLD; };
+  const starTime = (s, a, b) => { if (b - a > 4) a += .5; const w = Math.min(b - a, TURN); s.slow = w < 2.2 ? Math.max(.5, .75 * w / 2.2) : .75; s.in = a; s.outAt = a + w; s.hit = w / s.slow; s.len = Math.max(s.hit + HOLD, 4); };
   let lock = null, rec = null, tick = null;
   try {
     for (let i = 0; i < steps.length; i++) {
@@ -318,6 +318,8 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
       if (s.kind === "card") for (const v of s.voices) v.audio = await ctx.decodeAudioData(await (await grab(v.url)).arrayBuffer());
       else if (s.url) { s.blob = await grab(s.url); try { s.audio = await ctx.decodeAudioData(await s.blob.arrayBuffer()); } catch { s.audio = null; } }
       if (s.snappy && s.audio) [s.trim_in, s.trim_out] = tighten(s.audio, s.trim_in || 0, s.trim_out ?? s.duration);
+      const byHand = s.trim_in > 0 || (s.trim_out != null && s.duration > 1.1 && Math.abs(s.duration - .6 - s.trim_out) > .06); // trimmed by a person: leave it alone
+      if (s.kind === "clip" && !s.snappy && !s.star && !byHand && s.audio) [s.trim_in, s.trim_out] = tighten(s.audio, s.trim_in || 0, s.trim_out ?? s.duration, 4.5, 2.5);
       if (s.kind === "card") { s.lead = s.title ? 1.9 : .6; s.len = Math.max(s.title ? 6 : 3, s.lead + s.voices.reduce((a, v) => a + v.audio.duration + .3, 0) + (s.title ? 1.4 : .7)); }
     }
     await loadPics(steps);
@@ -338,7 +340,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
     const prep = async s => {
       if (s.kind !== "clip" || s.v) return; const v = document.createElement("video"); s.v = v; v.playsInline = true; v.muted = !!s.audio; v.preload = "auto"; v.style.cssText = "position:fixed;left:0;top:0;width:4px;height:4px;opacity:.01;pointer-events:none;z-index:19"; document.body.append(v); v.src = URL.createObjectURL(s.blob);
       await new Promise((r, x) => { v.onloadeddata = r; v.onerror = () => x(new Error(`${s.name}'s clip won't open`)); setTimeout(() => x(new Error(`${s.name}'s clip took too long to open`)), 30000); v.load(); });
-      const real = isFinite(v.duration) && v.duration > 0 ? v.duration : s.duration; s.in = s.trim_in || 0; s.outAt = Math.min(s.trim_out ?? real, real); s.len = Math.max(.3, s.outAt - s.in); if (s.star) { starTime(s, s.in, s.outAt); v.playbackRate = SLOW; }
+      const real = isFinite(v.duration) && v.duration > 0 ? v.duration : s.duration; s.in = s.trim_in || 0; s.outAt = Math.min(s.trim_out ?? real, real); s.len = Math.max(.3, s.outAt - s.in); if (s.star) { starTime(s, s.trim_in || 0, s.outAt); v.playbackRate = s.slow; }
       v.currentTime = s.in + .001; await Promise.race([new Promise(r => v.onseeked = r), wait(2000)]);
       const m = s.audio ? measure(s.audio, s.in, s.outAt) : { l: 1, r: 0 }; report.push({ shot: s.shot, name: s.name, ...m });
       // Picture and sound play separately: the silent video needs no permission, and its own sound is started to match it.
