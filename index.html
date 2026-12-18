@@ -181,6 +181,15 @@ function renderPhone(){
  $("pState").textContent=ph==="intro"&&st.card?`Character card showing on the TV: ${st.card.character}`:ph==="wrap"?"All their scenes are done.":sc?`${sc.title}${sc.place?" · "+sc.place:""}`:"";
 }
 async function set(patch){try{st=await api("studio_set",patch);renderPhone()}catch(e){toast("Couldn't reach the studio: "+e.message)}}
+// Watch-back ends where the saved take will: 1s off the end. Same rule as CUT_END in the `film` function.
+const cutAt=d=>d>1.5?d-1:d;
+const revEnd=()=>blob?cutAt(blob.dur):Infinity;
+$("rev").addEventListener("loadedmetadata",()=>{const d=$("rev").duration;if(blob&&isFinite(d)&&d>0)blob.dur=d});
+$("rev").addEventListener("play",()=>{
+ const v=$("rev");if(v.currentTime>=revEnd()-.1)v.currentTime=0;
+ const watch=()=>{if(v.paused)return;if(!v.seeking&&v.currentTime>=revEnd()){v.pause();return}requestAnimationFrame(watch)};watch();
+});
+$("rev").addEventListener("seeking",()=>{const v=$("rev");if(v.currentTime>revEnd()+.05)v.currentTime=revEnd()});
 async function doRecord(){
  if(!stream){toast("No camera yet");return}
  mime=pickMime();busy=true;
