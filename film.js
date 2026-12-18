@@ -98,8 +98,13 @@ function words(c, text, y, size, col, a, font = SERIF, space = 0) {
 }
 // The soft backgrounds are painted at half size: a quarter of the work, and the softness suits them.
 function scenery(c, art, t) { const v = once("half", () => layer(W / 2, H / 2)), k = v.getContext("2d"); k.setTransform(.5, 0, 0, .5, 0, 0); k.globalAlpha = 1; (ART[art] || ART.house)(k, t); c.imageSmoothingQuality = "high"; c.drawImage(v, 0, 0, W, H); }
+// Proper pictures live in art/<name>.jpg. If one isn't there, the drawn scenery stands in.
+const PICS = {};
+async function loadPics(steps) { for (const n of new Set(steps.map(s => s.pic).filter(Boolean))) if (!(n in PICS)) { const i = new Image(); i.crossOrigin = "anonymous"; i.src = `art/${n}.jpg`; PICS[n] = await i.decode().then(() => i, () => null); } }
+function picture(c, i, t) { const k = Math.max(W / i.width, H / i.height) * (1.04 + t * .004), w = i.width * k, h = i.height * k; c.drawImage(i, (W - w) / 2 - t * 2, (H - h) / 2, w, h); snow(c, t, 10, 70); }
 function drawCard(c, card, t) {
-  scenery(c, card.art, t); c.drawImage(edge(), 0, 0);
+  if (PICS[card.pic]) picture(c, PICS[card.pic], t); else scenery(c, card.art, t); c.drawImage(edge(), 0, 0);
+  if (!card.title) return grain(c, .13);
   const a = ease((t - .7) / 1.8), y = 430, gold = once("gold", () => { const g = c.createLinearGradient(0, 290, 0, 450); g.addColorStop(0, "#fff3cf"); g.addColorStop(.55, "#e9c27a"); g.addColorStop(1, "#b98538"); return g; });
   if (card.sub) words(c, card.sub, y - 178, 50, "#e8d3a6", ease((t - .2) / 1.6), ITAL, 5);
   words(c, card.title, y, 168, gold, a, SERIF, 4 + t * .25);
@@ -146,6 +151,15 @@ function score(ctx, out) {
   return { run, hall, level: (v, s = 1) => bed.gain.setTargetAtTime(v, ctx.currentTime, s) };
 }
 
+// In a conversation, cut the dead air either side of the words so replies come quickly.
+function tighten(buf, from, to) {
+  const sr = buf.sampleRate, win = Math.floor(sr * .05), n = Math.floor((Math.min(to, buf.duration) - from) / .05), r = new Float32Array(Math.max(0, n)), m = measure(buf, from, to), d = buf.getChannelData(m.r > m.l ? 1 : 0);
+  for (let i = 0; i < n; i++) { let q = 0, a = Math.floor(from * sr) + i * win; for (let k = 0; k < win; k += 2) q += (d[a + k] || 0) ** 2; r[i] = Math.sqrt(q / (win / 2)); }
+  const top = Math.max(...r), on = top * .14; let a = 0, b = n - 1; const talk = i => r[i] > on && r[i + 1] > on;
+  while (a < n - 1 && !talk(a)) a++; while (b > a && !(r[b] > on && r[b - 1] > on)) b--;
+  return m.silent || b - a < 6 ? [from, to] : [Math.max(from, from + a * .05 - .45), Math.min(to, from + b * .05 + .8)];
+}
+
 const TYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d0028,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"];
 async function grab(url) { const r = await fetch(url); if (!r.ok) throw new Error("couldn't fetch a clip (" + r.status + ")"); return r.blob(); }
 const fonts = () => Promise.all([document.fonts.load("100px 'IM Fell English SC'"), document.fonts.load("50px 'IM Fell English'")]).catch(() => {});
@@ -163,11 +177,16 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
   try {
     for (let i = 0; i < steps.length; i++) {
       const s = steps[i]; stop(); say("Collecting the scenes", i / steps.length);
-      if (s.url) { s.blob = await grab(s.url); try { s.audio = await ctx.decodeAudioData(await s.blob.arrayBuffer()); } catch { s.audio = null; } }
-      if (s.kind === "card") s.len = Math.max(6, s.audio ? s.audio.duration + 3.6 : 0);
+      if (s.kind === "card") for (const v of s.voices) v.audio = await ctx.decodeAudioData(await (await grab(v.url)).arrayBuffer());
+      else if (s.url) { s.blob = await grab(s.url); try { s.audio = await ctx.decodeAudioData(await s.blob.arrayBuffer()); } catch { s.audio = null; } }
+      if (s.snappy && s.audio) [s.trim_in, s.trim_out] = tighten(s.audio, s.trim_in || 0, s.trim_out ?? s.duration);
+      if (s.kind === "card") { s.lead = s.title ? 1.9 : .6; s.len = Math.max(s.title ? 6 : 3, s.lead + s.voices.reduce((a, v) => a + v.audio.duration + .3, 0) + (s.title ? 1.4 : .7)); }
     }
+    await loadPics(steps);
     steps.push({ kind: "credits", len: 7 + plan.credits.length * .9 });
 
+    // Straight cuts inside a conversation, gentle fades everywhere else.
+    steps.forEach((s, i) => { s.cutIn = s.kind === "clip" && steps[i - 1]?.kind === "clip"; s.cutOut = s.kind === "clip" && steps[i + 1]?.kind === "clip"; });
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d", { alpha: false });
     const out = ctx.createMediaStreamDestination(), limit = ctx.createDynamicsCompressor(), trim = ctx.createGain();
     limit.threshold.value = -8; limit.ratio.value = 16; limit.attack.value = .003; limit.release.value = .15; trim.gain.value = 1.7;
@@ -193,22 +212,22 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
     const total = steps.reduce((a, s) => a + s.len, 0);
     try { lock = await navigator.wakeLock?.request("screen"); } catch {}
 
-    let cur = null, t0 = 0; const met = new Set();
+    let cur = null, t0 = 0;
     const draw = () => {
       if (!cur) { c.fillStyle = "#000"; c.fillRect(0, 0, W, H); return; }
       const s = cur, t = s.kind === "clip" ? Math.max(0, s.v.currentTime - s.in) : (performance.now() - t0) / 1000;
       if (s.kind === "card") drawCard(c, s, t);
       else if (s.kind === "credits") drawCredits(c, plan.credits, t, s.len);
       else {
-        const v = s.v, vw = v.videoWidth, vh = v.videoHeight; c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
+        const v = s.v, vw = v.videoWidth, vh = v.videoHeight; if (!vw && s.cutOut) return; c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
         if (vw) { const k = (vw >= vh ? Math.max : Math.min)(W / vw, H / vh), w = vw * k, h = vh * k; c.drawImage(v, (W - w) / 2, (H - h) / 2, w, h); }
         age(c);
-        if (s.first && t < 4.2) { // who's who, the first time we meet them
+        if (s.caption && t < 4.2) { // a name only where it is part of the joke, and never the actor's
           c.save(); c.globalAlpha = ease(Math.min(t - .3, 4.2 - t) / .8); const g = c.createLinearGradient(0, 760, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.7)"); c.fillStyle = g; c.fillRect(0, 760, W, 320);
-          c.textAlign = "left"; c.shadowColor = "#000"; c.shadowBlur = 18; c.fillStyle = "#f3d69a"; c.font = `104px ${SERIF}`; c.fillText(s.character || s.name, 110, 946); c.fillStyle = "#fff6e0"; c.font = `50px ${ITAL}`; if (s.character) c.fillText("played by " + s.name, 114, 1010); c.restore();
+          c.textAlign = "left"; c.shadowColor = "#000"; c.shadowBlur = 18; c.fillStyle = "#f3d69a"; c.font = `104px ${SERIF}`; const [big, small] = s.caption.split("|"); c.fillText(big, 110, small ? 946 : 1000); if (small) { c.fillStyle = "#fff6e0"; c.font = `50px ${ITAL}`; c.fillText(small, 114, 1010); } c.restore();
         }
       }
-      const q = s.kind === "clip" ? .35 : 1, f = Math.min(1, t / q, Math.max(0, s.len - t) / q); if (f < 1) { c.globalAlpha = 1 - Math.max(0, f); c.fillStyle = "#000"; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+      const q = s.kind === "clip" ? .35 : 1, f = Math.min(1, s.cutIn ? 1 : t / q, s.cutOut ? 1 : Math.max(0, s.len - t) / q); if (f < 1) { c.globalAlpha = 1 - Math.max(0, f); c.fillStyle = "#000"; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
     };
     // A worker keeps time so the picture stays steady even if the tab is busy.
     tick = new Worker(URL.createObjectURL(new Blob([`let ok=1;onmessage=()=>ok=1;setInterval(()=>{if(ok){ok=0;postMessage(0)}},${1000 / FPS})`], { type: "text/javascript" }))); tick.onmessage = () => { music.run(); draw(); setTimeout(() => tick.postMessage(0)); }; // never queue up frames we are too busy to draw
@@ -221,8 +240,10 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
     let done = 0;
     for (let i = 0; i < steps.length; i++) {
       const s = steps[i], next = steps.slice(i + 1).find(x => x.kind === "clip"); await prep(s);
-      if (s.kind === "clip") { s.first = !met.has(s.person); met.add(s.person); await Promise.race([s.v.play(), wait(5000).then(() => { throw new Error(`${s.name}'s clip wouldn't play`); })]); if (s.src) s.src.start(ctx.currentTime, s.v.currentTime); s.vol.gain.setTargetAtTime(1, ctx.currentTime, .05); music.level(.1, .6); }
-      else if (s.audio) { const n = ctx.createBufferSource(), g = ctx.createGain(), m = measure(s.audio, 0, s.audio.duration); n.buffer = s.audio; g.gain.value = m.gain || 1; n.connect(g); g.connect(limit); const room = ctx.createGain(); room.gain.value = .2; g.connect(room).connect(music.hall); n.start(ctx.currentTime + 1.9); }
+      if (s.kind === "clip") { await Promise.race([s.v.play(), wait(5000).then(() => { throw new Error(`${s.name}'s clip wouldn't play`); })]); if (s.src) s.src.start(ctx.currentTime, s.v.currentTime); s.vol.gain.setTargetAtTime(1, ctx.currentTime, .05); music.level(.1, .6); }
+      else if (s.voices) { let at = ctx.currentTime + s.lead; for (const v of s.voices) { // one narrator after the other; only he gets the echo
+        const n = ctx.createBufferSource(), g = ctx.createGain(), m = measure(v.audio, 0, v.audio.duration); n.buffer = v.audio; g.gain.value = m.gain || 1; n.connect(g); g.connect(limit);
+        if (v.who !== "her") { const room = ctx.createGain(); room.gain.value = .2; g.connect(room).connect(music.hall); } n.start(at); at += v.audio.duration + .3; } }
       if (s.kind !== "clip") music.level(s.kind === "credits" ? 1 : .6, .9);
       t0 = performance.now(); cur = s; if (next) prep(next).catch(() => { next.v = null; });
       const began = performance.now(); let fading = false;
@@ -248,13 +269,13 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
 
 /* ---------- Everything in pieces, for anyone who wants to edit by hand ---------- */
 async function pack(plan, say) {
-  await fonts(); const zip = new JSZip(), rows = []; let n = 0;
+  await fonts(); await loadPics(plan.steps); const zip = new JSZip(), rows = []; let n = 0;
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d"), png = () => new Promise(r => cv.toBlob(r, "image/png"));
   for (const s of plan.steps) {
     say("Packing the pieces", n / plan.steps.length); const no = String(++n).padStart(2, "0");
     if (s.kind === "card") {
-      drawCard(c, s, 5); zip.file(`${no} PICTURE.png`, await png()); if (s.url) zip.file(`${no} NARRATOR.mp3`, await grab(s.url));
-      rows.push([no, "Picture card" + (s.url ? " + narrator" : ""), s.url ? "Put the narrator's MP3 underneath, and stretch the picture until he has finished." : "Leave it on screen for 4 seconds."]);
+      drawCard(c, s, 5); zip.file(`${no} PICTURE.png`, await png()); for (const [i, v] of s.voices.entries()) zip.file(`${no} VOICE ${i + 1} ${v.who}.mp3`, await grab(v.url));
+      rows.push([no, "Picture card" + (s.voices.length ? " + narrators" : ""), s.voices.length ? "Put the voice files underneath in order, and stretch the picture until they have finished." : "Leave it on screen for 4 seconds."]);
     } else {
       zip.file(`${no} SCENE ${s.name}.${s.path.split(".").pop()}`, await grab(s.url));
       rows.push([no, `Scene: ${s.name}`, `Use ${(+s.trim_in).toFixed(1)}s to ${s.trim_out != null ? (+s.trim_out).toFixed(1) + "s" : "the end"}.`]);
@@ -268,5 +289,5 @@ async function pack(plan, say) {
 <h2>The order</h2><table><tr><th>No.</th><th>What</th><th>What to do</th></tr>${rows.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</table></html>`);
   say("Zipping it up", 1); return zip.generateAsync({ type: "blob", compression: "STORE" });
 }
-return { make, pack, drawCard, measure };
+return { make, pack, drawCard, measure, tighten };
 })();

@@ -96,7 +96,7 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 #pSheet.grand #pPeople{flex:1;min-height:0;grid-template-columns:1fr 1fr;grid-auto-rows:1fr}
 #pSheet.grand .nm{font-size:clamp(34px,11vmin,64px);padding:4px}
 #pSheet.grand #pScenes,#pSheet.grand #pNote{display:none}
-@media (orientation:landscape){#pSheet.grand #pPeople{grid-template-columns:repeat(4,1fr)}}
+@media (orientation:landscape){#pSheet.grand #pPeople{grid-template-columns:repeat(auto-fit,minmax(22%,1fr))}}
 #pSure{position:absolute;inset:0;z-index:7;background:var(--bg);display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:24px}
 #pSure h1{font-size:clamp(38px,12vmin,64px);color:var(--gold)}
 #pSure p{margin:0;font-size:22px}
@@ -151,6 +151,7 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 .t-box ol,.t-box ul{margin:0;padding-left:2.6em}
 .t-foot{font-size:2em;color:var(--mute)}
 .t-say{margin-top:auto}
+.t-cue{margin-top:auto;border-left:.7em solid var(--mute);padding:.2em 0 .2em 1.6em}.t-cue+.t-say{margin-top:0}.t-cue p{font-size:3.2em;font-weight:600;margin:0;line-height:1.2;color:#c9d6cf}.t-cue .t-lab{color:var(--mute)}
 .t-feel{font-size:3.7em;font-weight:600;line-height:1.28}
 .filming .t-feel{font-size:2.7em;color:var(--mute)}
 .t-next{background:var(--gold);color:#1b1300;border-radius:.6em;padding:.5em .9em;font-size:2.5em;font-weight:800;text-align:center}
@@ -210,7 +211,7 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 <section id="v-me" class="wrap hidden"><div id="meBody"></div></section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
-<script src="film.js?v=3"></script>
+<script src="film.js?v=5"></script>
 <script>
 {
 const API="https://orzkuehtrtmqcmrjgmag.supabase.co/functions/v1/film";
@@ -282,8 +283,8 @@ function renderPhone(){
  put("pState",["intro","kit","wrap"].includes(ph)?`<span class="t-h" style="font-size:clamp(60px,20vmin,110px);color:var(--gold)">📺 Read the TV</span>`:"");
 }
 async function set(patch){try{st=await api("studio_set",patch);renderPhone()}catch(e){toast("Couldn't reach the studio: "+e.message)}}
-// Watch-back ends where the saved take will: 1s off the end. Same rule as CUT_END in the `film` function.
-const cutAt=d=>d>1.5?d-1:d;
+// Watch-back ends where the saved take will: 0.6s off the end. Same rule as CUT_END in the `film` function.
+const cutAt=d=>d>1.1?d-.6:d;
 const revEnd=()=>blob?cutAt(blob.dur):Infinity;
 $("rev").addEventListener("loadedmetadata",()=>{const d=$("rev").duration;if(blob&&isFinite(d)&&d>0)blob.dur=d});
 $("rev").addEventListener("play",()=>{
@@ -395,12 +396,14 @@ function renderTV(){
  tvSet(`
  <div class="t-top"><div><div class="t-h t-name">${esc(p.name)}</div>${cd?.character&&!filming?`<div class="t-as">as ${esc(cd.character)}</div>`:""}</div>
   ${counting?`<div class="t-h t-num">${Math.min(3,Math.ceil(left))}</div>`:ph==="recording"?'<div class="rec" style="font-size:3.4em">REC</div>':`<div class="t-h t-scene">Scene ${i+1} of ${st.list.length}</div>`}</div>
- ${sc.feel?`<div class="t-feel">${esc(sc.feel)}</div>`:sc.do?.length?`<div class="t-box"><ol>${li(sc.do)}</ol></div>`:""}
- ${filming?"":`<div class="t-cols" style="grid-template-columns:1fr 1fr">
+ ${filming&&sc.must?`<div class="t-feel">⭐ ${esc(sc.must)}</div>`:sc.feel?`<div class="t-feel">${esc(sc.feel)}</div>`:sc.do?.length?`<div class="t-box"><ol>${li(sc.do)}</ol></div>`:""}
+ ${filming?"":`<div class="t-cols" style="grid-template-columns:repeat(${sc.must?3:2},1fr)">
+  ${sc.must?`<div class="t-box" style="border-color:var(--gold)"><div class="t-lab">⭐ Just make sure you</div><p>${esc(sc.must)}</p></div>`:""}
   <div class="t-box"><div class="t-lab">🎒 Have with you</div><p>${props.length?props.map(esc).join("<br>"):"Nothing"}</p></div>
-  <div class="t-box"><div class="t-lab">📍 Where</div><p>${esc(sc.place||"Anywhere the camera can see you")}</p></div>
+  <div class="t-box">${sc.look?`<div class="t-lab">👀 Where to look</div><p>${esc(sc.to||"They")} is ${sc.look==="left"?"⬅ to your left":"to your right ➡"}</p>`:`<div class="t-lab">📍 Where</div><p>${esc(sc.place||"Anywhere the camera can see you")}</p>`}</div>
  </div>${sc.bigger?`<div class="t-foot"><b>Feeling brave?</b> ${esc(sc.bigger)}</div>`:""}`}
- <div class="t-say"><div class="t-lab">${lines.length?"💬 Then say this out loud":"🤫 No words in this one"}</div>${lines.length?lines.map(l=>`<p>“${esc(l)}”</p>`).join(""):"<p>Just act it out.</p>"}</div>
+ ${sc.cue?`<div class="t-cue"><div class="t-lab">👂 You've just been told${sc.look?sc.look==="left"?" ⬅":" ➡":""}</div><p>“${esc(sc.cue)}”</p></div>`:""}
+ <div class="t-say"><div class="t-lab">${lines.length?sc.cue?"💬 You say back":"💬 Then say this out loud":"🤫 No words in this one"}</div>${lines.length?lines.map(l=>`<p>“${esc(l)}”</p>`).join(""):"<p>Just act it out.</p>"}</div>
  ${ph==="recording"?`<div class="t-foot" style="text-align:center">${(Date.now()+off-st.phase_at)/1000>48?"<b>Nearly out of time, start wrapping up.</b>":"No rush. Add bits, take pauses, then tap <b>Stop</b>."}</div>`:filming?"":ph==="review"?'<div class="t-next">Watch it on the phone. Love it? Keep it. If not, go again.</div>':'<div class="t-next">Ready to film? Tap Record. You get 3, 2, 1, then go.</div>'}`,filming?"filming":"");
 }
 // The studio is polled, so tick the countdown locally to keep 3, 2, 1 even.
