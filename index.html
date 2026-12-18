@@ -50,7 +50,7 @@ input[type=range]{width:100%;min-height:40px}
 .big{font-size:22px;min-height:72px;flex:1}
 </style>
 <section id="v-phone" class="hidden">
-<div class="row" style="justify-content:space-between;margin-bottom:8px"><strong id="pWho">Pick who's on set</strong><span id="pUp" class="mute" style="font-size:14px"></span></div>
+<div class="row" style="justify-content:space-between;margin-bottom:8px"><strong id="pWho">Pick who's on set</strong><span class="row" style="gap:6px"><span id="pUp" class="mute" style="font-size:14px"></span><button id="pMenu" aria-label="Menu" style="min-height:36px;padding:2px 10px;font-weight:400;opacity:.6">☰</button></span></div>
 <div style="position:relative"><video id="cam" playsinline autoplay muted></video><video id="rev" class="hidden" playsinline controls></video></div>
 <div id="pState" style="margin:10px 0;font-weight:600"></div>
 <div id="pPeople" class="grid"></div>
@@ -127,7 +127,7 @@ const show=v=>["start","phone","tv","edit","me"].forEach(x=>$("v-"+x).classList.
 const setMode=m=>{hp.set("m",m);hp.set("c",code);location.hash=hp.toString();boot()};
 
 /* ---------- PHONE ---------- */
-let st=null,stream=null,rec=null,chunks=[],recStart=0,blob=null,mime="",busy=false,queue=[],autoStop=0;
+let menuOpen=false,st=null,stream=null,rec=null,chunks=[],recStart=0,blob=null,mime="",busy=false,queue=[],autoStop=0;
 const MAXS=45;
 async function startCam(){
  try{
@@ -143,6 +143,7 @@ function renderPhone(){
  $("pUp").textContent=queue.length?`Uploading ${queue.length}…`:"✓ All saved";
  const p=st.cast.find(c=>c.role===st.person);
  $("pWho").textContent=p?`On set: ${p.name}`:"Pick who's on set";
+ $("pPeople").classList.toggle("hidden",!!p&&!menuOpen);
  put("pPeople",st.cast.map(c=>`<button data-person="${esc(c.role)}" ${busy?"disabled":""} style="${c.role===st.person?"border-color:var(--gold)":""}">${esc(c.name)}<br><span class="mute" style="font-weight:400;font-size:14px">${c.done}/${c.total} done</span></button>`).join(""));
  put("pScenes",st.list.map((s,i)=>`<button data-shot="${s.n}" ${busy?"disabled":""} style="${s.n===st.shot?"border-color:var(--gold)":""}">Scene ${i+1} ${s.done?'<span class="tick">✓</span>':""}</button>`).join(""));
  const ph=st.phase||"idle";
@@ -201,9 +202,10 @@ async function pump(){
 }
 addEventListener("beforeunload",e=>{if(queue.length){e.preventDefault();e.returnValue=""}});
 $("v-phone").addEventListener("click",e=>{
- const p=e.target.closest("[data-person]");if(p){const role=p.dataset.person;set({person:role,shot:null,phase:"idle"}).then(()=>{const f=st.list.find(s=>!s.done)||st.list[0];if(f)set({shot:f.n})});return}
+ const p=e.target.closest("[data-person]");if(p){menuOpen=false;const role=p.dataset.person;set({person:role,shot:null,phase:"idle"}).then(()=>{const f=st.list.find(s=>!s.done)||st.list[0];if(f)set({shot:f.n})});return}
  const s=e.target.closest("[data-shot]");if(s){set({shot:+s.dataset.shot,phase:"idle"});return}
  const id=e.target.closest("button")?.id;
+ if(id==="pMenu"){menuOpen=!menuOpen;renderPhone();return}
  if(id==="goRec")doRecord();if(id==="stopRec")stopRec();if(id==="keep")keep();
  if(id==="again"){backToCam();set({phase:"idle"})}
 });
@@ -216,7 +218,7 @@ function renderTV(){
  const p=st.cast.find(c=>c.role===st.person),sc=st.scene,ph=st.phase||"idle";
  const left=3-((Date.now()+off)-st.phase_at)/1000;
  if(ph==="countdown"&&left>0){$("tvBody").innerHTML=`<div class="cdn">${Math.ceil(left)}</div>`;return}
- if(!p){$("tvBody").innerHTML=`<h1 style="font-size:9vw">Lights, camera…</h1><p class="meta">Tap your name on the phone to begin.</p>`;return}
+ if(!p){$("tvBody").innerHTML=`<h1 style="font-size:9vw">Lights, camera…</h1><p class="meta">Liam will get you set up in a moment.</p>`;return}
  if(!sc){$("tvBody").innerHTML=`<div class="who">${esc(p.name)}</div><p class="meta">Pick a scene on the phone.</p>`;return}
  const i=st.list.findIndex(s=>s.n===sc.n);
  $("tvBody").innerHTML=`
