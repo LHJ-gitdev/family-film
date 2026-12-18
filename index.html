@@ -377,14 +377,16 @@ function renderTV(){
   </div>
   <div class="t-next" style="margin-top:auto">Know who you are? Tap Next on the phone.</div>`);
  if(ph==="kit"){
+  // "A sword | You're a knight, so you never go anywhere without one | a baguette or a ruler": the thing, why they have it, what works instead.
   // "A plate, or a tray" shows the main thing big and the stand-in underneath.
-  const thing=t=>{const i=t.indexOf(", or ");return i<0?`<li>${esc(t)}</li>`:`<li>${esc(t.slice(0,i))}<small>or ${esc(t.slice(i+5))}</small></li>`};
+  const thing=t=>{if(t.includes("|")){const [a,why,swap]=t.split("|").map(x=>x.trim());return `<li>${esc(a)}${why?`<small style="color:var(--ink)">${esc(why)}</small>`:""}${swap?`<small>No luck? Try ${esc(swap)}</small>`:""}</li>`}
+   const i=t.indexOf(", or ");return i<0?`<li>${esc(t)}</li>`:`<li>${esc(t.slice(0,i))}<small>or ${esc(t.slice(i+5))}</small></li>`};
   const kit=[...new Set((st.kit||[]).flatMap(k=>propList(k.props)))];
   return tvSet(`
-  <div><div class="t-h t-name">Go and get these</div><div class="t-foot" style="font-size:2.6em">Take your time. Can't find something? Grab whatever's nearest.</div></div>
+  <div><div class="t-h t-name">Find your things</div><div class="t-foot" style="font-size:2.6em">Have a rummage. It doesn't have to be the real thing, and silly is good.</div></div>
   <div class="t-cols" style="grid-template-columns:1fr 1fr">
    <div class="t-box"><div class="t-lab">🎒 To hold</div>${kit.length?`<ul class="t-list">${kit.map(thing).join("")}</ul>`:'<ul class="t-list"><li>Nothing at all. Just you.</li></ul>'}</div>
-   <div class="t-box"><div class="t-lab">🎩 To wear, if you fancy it</div><ul class="t-list">${cd?.costume?propList(cd.costume).map(thing).join(""):"<li>Come as you are.</li>"}</ul></div>
+   <div class="t-box"><div class="t-lab">🎩 Dress the part</div><ul class="t-list">${cd?.costume?propList(cd.costume).map(thing).join(""):"<li>Come as you are.</li>"}</ul><p style="color:var(--mute)">This is only a starting point. Make them your own.</p></div>
   </div>
   <div class="t-next" style="margin-top:auto">Got your things? Tap Next on the phone.</div>`);
  }
@@ -399,7 +401,7 @@ function renderTV(){
  ${filming&&sc.must?`<div class="t-feel">⭐ ${esc(sc.must)}</div>`:sc.feel?`<div class="t-feel">${esc(sc.feel)}</div>`:sc.do?.length?`<div class="t-box"><ol>${li(sc.do)}</ol></div>`:""}
  ${filming?"":`<div class="t-cols" style="grid-template-columns:repeat(${sc.must?3:2},1fr)">
   ${sc.must?`<div class="t-box" style="border-color:var(--gold)"><div class="t-lab">⭐ Just make sure you</div><p>${esc(sc.must)}</p></div>`:""}
-  <div class="t-box"><div class="t-lab">🎒 Have with you</div><p>${props.length?props.map(esc).join("<br>"):"Nothing"}</p></div>
+  <div class="t-box"><div class="t-lab">🎒 Have with you</div><p>${props.length?props.map(t=>esc(t.split("|")[0].trim())).join("<br>"):"Nothing"}</p></div>
   <div class="t-box">${sc.look?`<div class="t-lab">👀 Where to look</div><p>${esc(sc.to||"They")} is ${sc.look==="left"?"⬅ to your left":"to your right ➡"}</p>`:`<div class="t-lab">📍 Where</div><p>${esc(sc.place||"Anywhere the camera can see you")}</p>`}</div>
  </div>${sc.bigger?`<div class="t-foot"><b>Feeling brave?</b> ${esc(sc.bigger)}</div>`:""}`}
  ${sc.cue?`<div class="t-cue"><div class="t-lab">👂 You've just been told${sc.look?sc.look==="left"?" ⬅":" ➡":""}</div><p>“${esc(sc.cue)}”</p></div>`:""}
