@@ -55,7 +55,47 @@ function railway(c, t, going) {
   lit(c, () => { for (const x of cars) dab(c, "255,160,70", x + 200, y - 96, 260, .3 * f, 130), dab(c, "255,170,80", x + 200, y + 40, 260, .3 * f, 44); dab(c, "255,220,150", ex + 474, y - 100, 62, 1); dab(c, "255,214,140", ex + 780, y - 70, 430, .42, 120); });
   snow(c, t * (going ? 1.6 : 1), going ? -170 : 14);
 }
+// A golden statue on a plinth. breathe = it isn't quite as still as it should be. drop = 0 to 1, how far its head has fallen.
+function statue(c, x, y, z, t, { breathe = 0, drop = 0, duster = 0, shine = 1 } = {}) {
+  c.save(); c.translate(x, y); c.scale(z, z); const gold = (a, b) => { const g = c.createLinearGradient(a, 0, b, 0); for (const [o, k] of [[0, "#6b430f"], [.3, "#ffe9a3"], [.55, "#d79a2e"], [.8, "#f4cd6d"], [1, "#5c390c"]]) g.addColorStop(o, k); return g; };
+  const st = c.createLinearGradient(-110, 0, 110, 0); st.addColorStop(0, "#4b4a55"); st.addColorStop(.35, "#c9c6cf"); st.addColorStop(1, "#45434e"); c.fillStyle = st; c.fillRect(-92, -92, 184, 92); c.fillRect(-112, -106, 224, 18); c.fillRect(-112, -14, 224, 18); c.fillStyle = "#b98243"; c.beginPath(); c.roundRect(-46, -68, 92, 30, 4); c.fill();
+  const b = 1 + breathe * .05 * Math.sin(t * 2.6); c.translate(0, -106); c.fillStyle = gold(-60, 60);
+  c.fillRect(-34, -92, 26, 92); c.fillRect(8, -92, 26, 92); c.beginPath(); c.ellipse(-26, -4, 26, 11, 0, 0, TAU); c.ellipse(28, -4, 26, 11, 0, 0, TAU); c.fill();
+  c.fillStyle = gold(-80, 80); c.beginPath(); c.moveTo(-50 * b, -216); c.quadraticCurveTo(-88, -110, -74, -56); c.lineTo(74, -56); c.quadraticCurveTo(88, -110, 50 * b, -216); c.fill(); c.strokeStyle = "#7a4d12"; c.lineWidth = 5; c.beginPath(); c.moveTo(-70, -118); c.lineTo(70, -118); c.stroke();
+  c.lineCap = "round"; c.lineWidth = 27; c.strokeStyle = gold(-120, 120); c.beginPath(); c.moveTo(-46, -200); c.lineTo(-84, -156); c.lineTo(-48, -122); c.stroke(); c.beginPath(); c.moveTo(46, -200); c.lineTo(92, -236); c.lineTo(112, -296); c.stroke();
+  if (duster) { c.lineWidth = 9; c.strokeStyle = "#8a5a1a"; c.beginPath(); c.moveTo(112, -290); c.lineTo(130, -352); c.stroke(); for (let i = 0; i < 9; i++) { c.fillStyle = i % 2 ? "#ffe9a3" : "#d79a2e"; c.beginPath(); c.ellipse(134 + Math.cos(i * .7) * 22, -374 + Math.sin(i * .7) * 22, 20, 12, i * .7, 0, TAU); c.fill(); } }
+  else { c.lineWidth = 9; c.strokeStyle = "#f4cd6d"; c.beginPath(); c.moveTo(100, -268); c.lineTo(142, -402); c.stroke(); c.beginPath(); c.moveTo(88, -318); c.lineTo(140, -302); c.stroke(); }
+  c.save(); const f = drop * drop; c.translate(drop * 190, -262 + f * 352 - Math.sin(Math.min(1, drop * 2.2) * Math.PI) * 24); c.rotate(drop * 5.4 + (drop ? 0 : breathe * .03 * Math.sin(t * 1.3)));
+  c.fillStyle = gold(-44, 44); c.beginPath(); c.ellipse(0, 0, 41, 47, 0, 0, TAU); c.fill(); c.beginPath(); c.moveTo(-40, -28); c.lineTo(-46, -78); c.lineTo(-22, -54); c.lineTo(0, -88); c.lineTo(22, -54); c.lineTo(46, -78); c.lineTo(40, -28); c.fill(); c.fillStyle = "#7a4d12"; c.beginPath(); c.ellipse(0, 10, 9, 12, 0, 0, TAU); c.fill(); c.beginPath(); c.moveTo(0, 20); c.quadraticCurveTo(-28, 12, -34, 27); c.quadraticCurveTo(-14, 32, 0, 24); c.quadraticCurveTo(14, 32, 34, 27); c.quadraticCurveTo(28, 12, 0, 20); c.fill();
+  const open = breathe && t % 3.4 > 2.5; for (const s of [-1, 1]) { if (open) { c.fillStyle = "#fff"; c.beginPath(); c.arc(s * 16, -8, 9, 0, TAU); c.fill(); c.fillStyle = "#201005"; c.beginPath(); c.arc(s * 16 + Math.sin(t * 5) * 4, -8, 4.5, 0, TAU); c.fill(); } else { c.strokeStyle = "#7a4d12"; c.lineWidth = 4; c.beginPath(); c.moveTo(s * 16 - 8, -8); c.lineTo(s * 16 + 8, -8); c.stroke(); } }
+  c.restore(); c.restore(); if (shine) lit(c, () => { for (let i = 0; i < 7; i++) { const k = Math.max(0, Math.sin(t * 1.7 + i * 2.1)); dab(c, "255,240,190", x + Math.sin(i * 5.3) * 90 * z, y - (150 + i * 42) * z, 20 * z * k, k); } });
+}
+function hall(c, t) { // a museum at night: pillars, pictures, and moonlight across the floor
+  grad(c, "#04060f", "#101a30", "#0a0f1c"); const g = c.createLinearGradient(0, 900, 0, H); g.addColorStop(0, "#2b3650"); g.addColorStop(1, "#070b15"); c.fillStyle = g; c.fillRect(0, 900, W, 180);
+  for (const x of [120, 470, 1450, 1800]) { const q = c.createLinearGradient(x - 60, 0, x + 60, 0); q.addColorStop(0, "#131b2e"); q.addColorStop(.35, "#55668a"); q.addColorStop(1, "#0d1423"); c.fillStyle = q; c.fillRect(x - 46, 0, 92, 890); c.fillRect(x - 66, 872, 132, 34); }
+  for (const [x, w, h] of [[295, 170, 200], [1625, 170, 200]]) { c.fillStyle = "#8a6224"; c.fillRect(x - w / 2, 560, w, h); c.fillStyle = "#1a2136"; c.fillRect(x - w / 2 + 14, 574, w - 28, h - 28); c.fillStyle = "#47536f"; c.beginPath(); c.arc(x, 648, 32, 0, TAU); c.fill(); c.beginPath(); c.ellipse(x, 740, 56, 48, 0, Math.PI, TAU); c.fill(); }
+  lit(c, () => { c.globalAlpha = .1; c.fillStyle = "#a9c4ff"; for (const [a, b] of [[760, 560], [960, 780], [1160, 1000]]) { c.beginPath(); c.moveTo(a - 50, 0); c.lineTo(a + 50, 0); c.lineTo(b + 260, H); c.lineTo(b + 40, H); c.fill(); } c.globalAlpha = 1; for (let i = 0; i < 26; i++) dab(c, "200,215,255", 620 + (i * 137 + t * 8) % 700, 300 + (i * 83 + t * 11) % 600, 5, .25 + .2 * Math.sin(t + i)); });
+}
 const ART = {
+  // The museum pictures.
+  museum(c, t) { hall(c, t); lit(c, () => dab(c, "255,200,110", 960, 760, 460, .4)); statue(c, 960, 985, .93, t); },
+  door(c, t) { // three knocks, and somebody's shadow under the door
+    grad(c, "#060308", "#1b1014", "#0c0709"); c.fillStyle = "#2c1a14"; c.beginPath(); c.roundRect(640, 520, 640, 480, [320, 320, 0, 0]); c.fill(); const jolt = [1.2, 1.75, 2.3].some(k => t % 5.5 > k && t % 5.5 < k + .14) ? 7 : 0;
+    lit(c, () => dab(c, "255,190,110", 960, 1000, 620, .5, 110)); c.save(); c.translate(0, jolt ? -3 : 0); for (const s of [-1, 1]) { const q = c.createLinearGradient(960, 0, 960 + s * 290, 0); q.addColorStop(0, "#5f3319"); q.addColorStop(1, "#371b0c"); c.fillStyle = q; c.beginPath(); c.moveTo(960 + s * 4, 548); c.quadraticCurveTo(960 + s * 270, 560, 960 + s * 288, 820); c.lineTo(960 + s * 288, 978); c.lineTo(960 + s * 4, 978); c.fill(); c.strokeStyle = "#2a1308"; c.lineWidth = 6; for (const x of [100, 195]) { c.beginPath(); c.moveTo(960 + s * x, 572 + x * .3); c.lineTo(960 + s * x, 978); c.stroke(); } c.fillStyle = "#b98243"; c.beginPath(); c.arc(960 + s * 52, 800, 19, 0, TAU); c.fill(); c.strokeStyle = "#e5b765"; c.lineWidth = 8; c.beginPath(); c.arc(960 + s * 52, 826 - jolt * 2, 27, 0, TAU); c.stroke(); } c.restore();
+    c.fillStyle = "#ffd08a"; c.fillRect(676, 980, 568, 16); c.fillStyle = "#120806"; const w = Math.sin(t * .8) * 22; c.fillRect(890 + w, 980, 46, 16); c.fillRect(978 + w, 980, 46, 16); c.fillStyle = "#170d0c"; c.fillRect(0, 996, W, 84);
+    lit(c, () => { dab(c, "255,180,90", 960, 1010, 560, .4, 60); if (jolt) for (let i = 0; i < 10; i++) dab(c, "255,230,190", 700 + i * 58, 560 + (i * 53 % 160), 10, .6); for (const x of [470, 1450]) { const f = .85 + .15 * Math.sin(t * 8 + x); dab(c, "255,150,60", x, 700, 260, .6 * f); dab(c, "255,225,150", x, 700, 24, 1, 42); } });
+  },
+  gallery(c, t) { hall(c, t); lit(c, () => { const x = 960 + Math.sin(t * .9) * 70; dab(c, "255,240,200", x, 720, 360, .6); }); statue(c, 960, 985, .93, t, { breathe: 1 }); },
+  rooftops(c, t) { // somebody is getting away, carrying something heavy
+    wood(c, t, ["#040817", "#132651", "#4a5d8c"], ["#1c2b4c", "#101b34", "#0a1224", "130,150,200"], 12); lit(c, () => { dab(c, "200,215,255", 960, 690, 560, .5); dab(c, "255,252,238", 960, 690, 205, 1); dab(c, "255,252,238", 960, 690, 190, .9); });
+    const step = t * 42, hop = Math.abs(Math.sin(t * 4.4)) * 13, x = 620 + step, y = 893 - hop; c.fillStyle = "#050914"; c.beginPath(); c.moveTo(0, 940); for (let i = 0; i < 9; i++) { const a = i * 240 - 60; c.lineTo(a, 905 + (i % 3) * 14); c.lineTo(a + 120, 893 + (i % 2) * 10); } c.lineTo(W, 910); c.lineTo(W, H); c.lineTo(0, H); c.fill(); for (const a of [230, 1330, 1640]) { c.fillRect(a, 806, 56, 110); c.fillRect(a - 8, 800, 72, 14); }
+    c.save(); c.translate(x, y); c.strokeStyle = c.fillStyle = "#050914"; c.lineCap = "round"; c.lineWidth = 17; const a = Math.sin(t * 8.8) * 26; c.beginPath(); c.moveTo(0, -66); c.lineTo(a, -30); c.lineTo(a - 12, 4 + hop * .5); c.moveTo(0, -66); c.lineTo(-a, -30); c.lineTo(-a - 12, 4 + hop * .5); c.stroke(); c.beginPath(); c.moveTo(-18, -140); c.lineTo(22, -140); c.lineTo(20, -58); c.lineTo(-22, -58); c.fill(); c.beginPath(); c.moveTo(-10, -140); c.quadraticCurveTo(-90, -100 + Math.sin(t * 6) * 10, -112, -50 + Math.sin(t * 5) * 14); c.lineTo(-16, -62); c.fill(); c.beginPath(); c.arc(16, -162, 22, 0, TAU); c.fill(); c.fillRect(-12, -182, 60, 9); c.fillRect(0, -206, 34, 28);
+    c.lineWidth = 14; c.beginPath(); c.moveTo(10, -126); c.lineTo(42, -176); c.stroke(); c.translate(-4, -206); c.rotate(-.08 + Math.sin(t * 8.8) * .04); c.fillStyle = "#b8842c"; c.beginPath(); c.roundRect(-92, -34, 150, 44, 18); c.fill(); c.fillRect(-150, -30, 70, 15); c.fillRect(-150, -9, 70, 15); c.beginPath(); c.arc(80, -12, 25, 0, TAU); c.fill(); c.beginPath(); c.moveTo(94, -36); c.lineTo(130, -40); c.lineTo(112, -24); c.lineTo(136, -12); c.lineTo(112, -2); c.lineTo(130, 14); c.lineTo(94, 12); c.fill(); c.fillStyle = "#ffe9a3"; c.fillRect(-84, -30, 130, 6); if (t % 2.6 > 1.5) { c.fillStyle = "#fff"; c.beginPath(); c.arc(86, -22, 8, 0, TAU); c.fill(); c.fillStyle = "#100"; c.beginPath(); c.arc(88, -22, 3.5, 0, TAU); c.fill(); } c.restore();
+  },
+  unveiled(c, t, len = 12) { // a brand new statue, for now
+    hall(c, t); lit(c, () => { dab(c, "255,205,120", 960, 760, 620, .55); }); const k = Math.max(0, Math.min(1, (t - (len - 4)) / .8)); for (const s of [-1, 1]) { c.strokeStyle = "#b98243"; c.lineWidth = 8; c.beginPath(); c.moveTo(960 + s * 250, 985); c.lineTo(960 + s * 250, 880); c.stroke(); c.strokeStyle = "#8d1f22"; c.lineWidth = 15; c.beginPath(); c.moveTo(960 + s * 250, 892); c.quadraticCurveTo(960 + s * 340, 950, 960 + s * 440, 892); c.stroke(); c.strokeStyle = "#b98243"; c.lineWidth = 8; c.beginPath(); c.moveTo(960 + s * 440, 985); c.lineTo(960 + s * 440, 880); c.stroke(); }
+    statue(c, 960, 985, .93, t, { duster: 1, drop: k }); const r = rnd(12); for (let i = 0; i < 70; i++) { c.save(); c.translate((r() * W + Math.sin(t + i) * 24) % W, (r() * H + t * (50 + r() * 60)) % H); c.rotate(t * 2 + i); c.fillStyle = ["#f0c777", "#c8433f", "#4f9a6b", "#eef3fa"][i % 4]; c.fillRect(-6, -3, 12, 6); c.restore(); }
+  },
   // The hotel pictures.
   hotel(c, t) {
     wood(c, t * .4, ["#050b1c", "#10264a", "#4a6480"], ["#27405a", "#12253a", "#0a1828", "150,180,210"], 14); const g = c.createLinearGradient(0, 880, 0, H); g.addColorStop(0, "#7c98b5"); g.addColorStop(1, "#13243a"); c.fillStyle = g; c.beginPath(); c.ellipse(960, 1290, 1900, 400, 0, 0, TAU); c.fill();
@@ -213,13 +253,13 @@ function words(c, text, y, size, col, a, font = SERIF, space = 0) {
   c.fillText(text, W / 2 + space / 2, y); c.restore();
 }
 // The soft backgrounds are painted at half size: a quarter of the work, and the softness suits them.
-function scenery(c, art, t) { const v = once("half", () => layer(W / 2, H / 2)), k = v.getContext("2d"); k.setTransform(.5, 0, 0, .5, 0, 0); k.globalAlpha = 1; (ART[art] || ART.house)(k, t); c.imageSmoothingQuality = "high"; c.drawImage(v, 0, 0, W, H); }
+function scenery(c, art, t, len) { const v = once("half", () => layer(W / 2, H / 2)), k = v.getContext("2d"); k.setTransform(.5, 0, 0, .5, 0, 0); k.globalAlpha = 1; (ART[art] || ART.house)(k, t, len); c.imageSmoothingQuality = "high"; c.drawImage(v, 0, 0, W, H); }
 // Proper pictures live in art/<name>.jpg. If one isn't there, the drawn scenery stands in.
 const PICS = {};
 async function loadPics(steps) { for (const n of new Set(steps.map(s => s.pic).filter(Boolean))) if (!(n in PICS)) { const i = new Image(); i.crossOrigin = "anonymous"; i.src = `art/${n}.jpg`; PICS[n] = await i.decode().then(() => i, () => null); } }
 function picture(c, i, t) { const k = Math.max(W / i.width, H / i.height) * (1.04 + t * .004), w = i.width * k, h = i.height * k; c.drawImage(i, (W - w) / 2 - t * 2, (H - h) / 2, w, h); snow(c, t, 10, 70); }
 function drawCard(c, card, t) {
-  if (PICS[card.pic]) picture(c, PICS[card.pic], t); else scenery(c, card.art, t); c.drawImage(edge(), 0, 0);
+  if (PICS[card.pic]) picture(c, PICS[card.pic], t); else scenery(c, card.art, t, card.len); c.drawImage(edge(), 0, 0);
   if (!card.title) return grain(c, .13);
   const a = ease((t - .7) / 1.8), y = 430, gold = once("gold", () => { const g = c.createLinearGradient(0, 290, 0, 450); g.addColorStop(0, "#fff3cf"); g.addColorStop(.55, "#e9c27a"); g.addColorStop(1, "#b98538"); return g; });
   if (card.sub) words(c, card.sub, y - 178, 50, "#e8d3a6", ease((t - .2) / 1.6), ITAL, 5);
@@ -308,6 +348,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
   await Promise.race([fonts(), wait(5000)]);
   const stop = () => { if (cancelled()) throw new Error("stopped"); };
   const steps = plan.steps.map(s => ({ ...s })), report = [];
+  for (const s of steps) if (s.kind === "clip" && s.caption === "-") { s.caption = ""; s.silent = true; } // a scene with no words: keep all of it
   delete memo.crash; const stars = steps.filter(s => s.kind === "clip" && s.caption?.startsWith("*"));
   stars.forEach((s, i) => { s.star = s.caption.slice(1).trim(); s.caption = ""; s.snappy = false; s.bill = i === 0 ? "Starring" : i === stars.length - 1 ? "and" : ""; s.no = i; });
   const starTime = (s, a, b) => { if (b - a > 4) a += .5; const w = Math.min(b - a, TURN); s.slow = w < 2.2 ? Math.max(.5, .75 * w / 2.2) : .75; s.in = a; s.outAt = a + w; s.hit = w / s.slow; s.len = Math.max(s.hit + HOLD, 4); };
@@ -319,7 +360,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
       else if (s.url) { s.blob = await grab(s.url); try { s.audio = await ctx.decodeAudioData(await s.blob.arrayBuffer()); } catch { s.audio = null; } }
       if (s.snappy && s.audio) [s.trim_in, s.trim_out] = tighten(s.audio, s.trim_in || 0, s.trim_out ?? s.duration);
       const byHand = s.trim_in > 0 || (s.trim_out != null && s.duration > 1.1 && Math.abs(s.duration - .6 - s.trim_out) > .06); // trimmed by a person: leave it alone
-      if (s.kind === "clip" && !s.snappy && !s.star && !byHand && s.audio) [s.trim_in, s.trim_out] = tighten(s.audio, s.trim_in || 0, s.trim_out ?? s.duration, 4.5, 2.5);
+      if (s.kind === "clip" && !s.snappy && !s.star && !s.silent && !byHand && s.audio) [s.trim_in, s.trim_out] = tighten(s.audio, s.trim_in || 0, s.trim_out ?? s.duration, 4.5, 2.5);
       if (s.kind === "card") { s.lead = s.title ? 1.9 : .6; s.len = Math.max(s.title ? 6 : 3, s.lead + s.voices.reduce((a, v) => a + v.audio.duration + .3, 0) + (s.title ? 1.4 : .7)); }
     }
     await loadPics(steps);
