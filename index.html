@@ -311,8 +311,7 @@ async function doRecord(){
  rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
  rec.onstop=()=>{blob=new Blob(chunks,{type:rec.mimeType||mime||"video/mp4"});blob.dur=(Date.now()-recStart)/1000;rec=null;const v=$("rev");v.src=URL.createObjectURL(blob);v.classList.remove("hidden");$("cam").classList.add("hidden");v.play().catch(()=>{});set({phase:"review"})};
  recStart=Date.now();rec.start(1000);
- const beats=beatsOf(st.scene);
- autoStop=setTimeout(()=>{if(rec){if(!beats)toast("Max length reached");rec.stop()}},beats?beatsLen(beats)*1000+900:MAXS*1000);
+ autoStop=setTimeout(()=>{if(rec){toast("Max length reached");rec.stop()}},MAXS*1000);
  set({phase:"recording"});
 }
 function stopRec(){clearTimeout(autoStop);if(rec&&rec.state!=="inactive")rec.stop()}
@@ -379,9 +378,8 @@ addEventListener("resize",fitTV);document.fonts?.addEventListener("loadingdone",
 // Props can be a list or one line of text; "None" counts as no props.
 const propList=x=>(Array.isArray(x)?x:[x]).map(t=>String(t??"").trim()).filter(t=>t&&!/^(none|no props?)\.?$/i.test(t));
 const li=a=>a.map(t=>`<li>${esc(t?.say??t)}</li>`).join("");
-// Coached scenes: data.do is a list of {s: seconds, say: "..."}. The TV shows one step at a time and the phone stops by itself at the end.
+// Coached scenes: data.do is a list of {s: seconds, say: "..."}. The TV shows one step at a time, then says to tap Stop, like every other scene.
 const beatsOf=sc=>Array.isArray(sc?.do)&&sc.do[0]?.say?sc.do:null;
-const beatsLen=b=>b.reduce((a,x)=>a+x.s,0);
 function renderTV(){
  if(!st)return;
  $("tvStatus").textContent=st.phone?"":"📱 Waiting for the phone…";
@@ -421,7 +419,7 @@ function renderTV(){
  if(beats&&filming){
   const t=ph==="recording"?Math.max(0,(Date.now()+off-st.phase_at)/1000):-1;let n=0,sum=0;while(t>=0&&n<beats.length&&t>=sum+beats[n].s)sum+=beats[n++].s;
   const b=beats[n],go=b&&t>=0?Math.round((t-sum)/b.s*20)*5:0;
-  return tvSet(`<div class="t-foot" style="font-size:3em">${counting?"Get ready":t<0?"Get ready":"🎬 Filming"}</div><div class="t-h" style="font-size:15em;line-height:1">${b?esc(b.say):"✨ Got it!"}</div><div style="width:70%;height:1.6em;border-radius:1em;background:var(--card);overflow:hidden"><div style="height:100%;width:${b?go:100}%;background:var(--gold)"></div></div>${counting?`<div class="t-h t-num">${Math.min(3,Math.ceil(left))}</div>`:""}`,"mid");
+  return tvSet(`<div class="t-foot" style="font-size:3em">${counting?"Get ready":t<0?"Get ready":"🎬 Filming"}</div><div class="t-h" style="font-size:15em;line-height:1">${b?esc(b.say):"✨ Got it! Tap Stop"}</div><div style="width:70%;height:1.6em;border-radius:1em;background:var(--card);overflow:hidden"><div style="height:100%;width:${b?go:100}%;background:var(--gold)"></div></div>${counting?`<div class="t-h t-num">${Math.min(3,Math.ceil(left))}</div>`:""}`,"mid");
  }
  const actLine=(lab,x)=>x?`<div class="t-act"><b>${lab}</b> ${esc(x)}</div>`:"";
  tvSet(`
@@ -434,7 +432,7 @@ function renderTV(){
   <div class="t-box">${sc.look?`<div class="t-lab">👀 Where to look</div><p>${esc(sc.to||"They")} is ${sc.look==="left"?"⬅ to your left":"to your right ➡"}</p>`:`<div class="t-lab">📍 Where</div><p>${esc(sc.place||"Anywhere the camera can see you")}</p>`}</div>
  </div>${sc.bigger?`<div class="t-foot"><b>Feeling brave?</b> ${esc(sc.bigger)}</div>`:""}`}
  ${sc.cue?`<div class="t-cue"><div class="t-lab">👂 You've just been told${sc.look?sc.look==="left"?" ⬅":" ➡":""}</div><p>“${esc(sc.cue)}”</p></div>`:""}
- ${beats?`<div class="t-say"><div class="t-lab">🎬 What you'll do</div><ol>${li(beats)}</ol><div class="t-hint">No need to remember it. The TV tells you when, and it stops by itself.</div></div>`:`<div class="t-say">${actLine(lines.length?"🎬 First:":"🎬",act.before)}<div class="t-lab">${lines.length?act.before?"💬 Then say":sc.cue?"💬 You say back":"💬 Then say this out loud":"🤫 No words in this one"}</div>${lines.length?lines.map(l=>`<p>“${esc(l)}”</p>`).join(""):act.before||act.after?"":"<p>Just act it out.</p>"}${actLine("🎬 Then:",act.after)}</div>`}
+ ${beats?`<div class="t-say"><div class="t-lab">🎬 What you'll do</div><ol>${li(beats)}</ol><div class="t-hint">No need to remember it. The TV tells you when. Tap Stop at the end, like always.</div></div>`:`<div class="t-say">${actLine(lines.length?"🎬 First:":"🎬",act.before)}<div class="t-lab">${lines.length?act.before?"💬 Then say":sc.cue?"💬 You say back":"💬 Then say this out loud":"🤫 No words in this one"}</div>${lines.length?lines.map(l=>`<p>“${esc(l)}”</p>`).join(""):act.before||act.after?"":"<p>Just act it out.</p>"}${actLine("🎬 Then:",act.after)}</div>`}
  ${ph==="recording"?`<div class="t-foot" style="text-align:center">${(Date.now()+off-st.phase_at)/1000>48?"<b>Nearly out of time, start wrapping up.</b>":"No rush. Add bits, take pauses, then tap <b>Stop</b>."}</div>`:filming?"":ph==="review"?'<div class="t-next">Watch it on the phone. Love it? Keep it. If not, go again.</div>':'<div class="t-next">Ready to film? Tap Record. You get 3, 2, 1, then go.</div>'}`,filming?"filming":"");
 }
 // The studio is polled, so tick the countdown locally to keep 3, 2, 1 even.
