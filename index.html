@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Family film studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1714;--card:#16241f;--ink:#eef3f0;--mute:#9fb3aa;--red:#e0233c;--gold:#f4b93a;--line:#29413a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Figtree,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1,h2,h3{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;letter-spacing:.02em;line-height:1.05;margin:0}
+button,.btn{font:inherit;font-weight:800;min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 18px;cursor:pointer}
+button:disabled{opacity:.45}
+button.red{background:var(--red);border-color:var(--red);color:#fff}
+button.gold{background:var(--gold);border-color:var(--gold);color:#1b1300}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1100px;margin:auto;padding:16px}
+.hidden{display:none!important}
+.mute{color:var(--mute)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tick{color:#4fd18b}
+input[type=range]{width:100%;min-height:40px}
+#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:12px;z-index:9;max-width:90vw}
+</style>
+</head>
+<body>
+<div id="msg" class="hidden"></div>
+
+<!-- Start / mode picker -->
+<section id="v-start" class="wrap hidden">
+<h1 style="font-size:52px;margin-top:20px">Family film studio</h1>
+<p id="startTxt" class="mute"></p>
+<div id="startBtns" class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))"></div>
+</section>
+
+<!-- Phone: camera + controls -->
+<style>
+#v-phone{padding:10px}
+#cam{width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;object-fit:cover;transform:scaleX(-1)}
+#rev{width:100%;aspect-ratio:16/9;background:#000;border-radius:14px}
+#cd{position:fixed;inset:0;display:grid;place-items:center;font-family:"Bebas Neue";font-size:40vmin;background:#000a;z-index:8}
+.rec{display:inline-flex;align-items:center;gap:8px;font-weight:800;color:var(--red)}
+.rec::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--red);animation:b 1s infinite}
+@keyframes b{50%{opacity:.2}}
+.big{font-size:22px;min-height:72px;flex:1}
+</style>
+<section id="v-phone" class="hidden">
+<div class="row" style="justify-content:space-between;margin-bottom:8px"><strong id="pWho">Pick who's on set</strong><span id="pUp" class="mute" style="font-size:14px"></span></div>
+<div style="position:relative"><video id="cam" playsinline autoplay muted></video><video id="rev" class="hidden" playsinline controls></video></div>
+<div id="pState" style="margin:10px 0;font-weight:600"></div>
+<div id="pPeople" class="grid"></div>
+<div id="pScenes" class="row" style="margin-top:10px"></div>
+<div id="pCtl" class="row" style="margin-top:12px"></div>
+<p class="mute" style="font-size:14px">Keep this screen on. Only kept takes are saved; they upload in the background.</p>
+</section>
+<div id="cd" class="hidden"></div>
+
+<!-- TV: autocue -->
+<style>
+#v-tv{min-height:100vh;display:grid;align-content:center;padding:4vh 6vw;gap:2.5vh}
+#v-tv .who{font-family:"Bebas Neue";font-size:6vw;color:var(--gold)}
+#v-tv .title{font-size:2.6vw;font-weight:800}
+#v-tv .meta{font-size:1.8vw;color:var(--mute)}
+#v-tv ol{font-size:2.4vw;margin:0;padding-left:1.2em}
+#v-tv .lines{font-size:4.2vw;font-weight:800;line-height:1.2;border-left:.6vw solid var(--red);padding-left:2vw}
+#v-tv .lines p{margin:.3em 0}
+#v-tv .bigger{font-size:1.9vw;color:var(--mute)}
+#v-tv .cdn{font-family:"Bebas Neue";font-size:40vh;text-align:center;line-height:1}
+#tvStatus{position:fixed;top:12px;right:16px;font-size:16px}
+</style>
+<section id="v-tv" class="hidden"><div id="tvBody"></div><div id="tvStatus" class="mute"></div></section>
+
+<!-- Edit: takes, trims, download, wipe -->
+<style>
+.shot{margin-top:18px}
+.tk{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:8px}
+#ed video,#pl video{width:100%;aspect-ratio:16/9;background:#000;border-radius:12px}
+.ov{position:fixed;inset:0;background:#000d;z-index:7;overflow:auto;padding:16px}
+.ov .card{max-width:900px;margin:auto;display:grid;gap:10px}
+.ctl{display:grid;grid-template-columns:4em minmax(0,1fr) 4em;gap:8px;align-items:center}
+</style>
+<section id="v-edit" class="wrap hidden">
+<div class="row" style="justify-content:space-between"><h1 style="font-size:44px">Takes &amp; film</h1>
+<div class="row"><button class="gold" id="eAll">▶ Play in order</button><button id="eDl">Download film clips</button><button id="eRef">Refresh</button></div></div>
+<p class="mute">Each person's newest kept take is used unless you star another. Spoiler warning: this screen shows everyone's takes.</p>
+<div id="eList"></div>
+<div class="card" style="margin-top:30px"><h2 style="font-size:28px">Wipe everything</h2><p class="mute">Deletes every clip and take. The cast and links stay. Type WIPE to confirm.</p><div class="row"><input id="wipeTxt" style="font:inherit;min-height:48px;border-radius:10px;padding:6px 12px" placeholder="WIPE"><button class="red" id="wipeBtn">Wipe all clips</button></div></div>
+</section>
+<div id="ed" class="ov hidden"><div class="card">
+<div class="row" style="justify-content:space-between"><h2 id="edT" style="font-size:28px"></h2><button id="edX">Close</button></div>
+<video id="edV" playsinline controls></video>
+<div class="ctl"><span>Start</span><input type="range" id="edIn" step="0.1" min="0"><span id="edInV"></span></div>
+<div class="ctl"><span>End</span><input type="range" id="edOut" step="0.1" min="0"><span id="edOutV"></span></div>
+<div class="row"><button id="edSI">Start here</button><button id="edSO">End here</button><button id="edP">▶ Preview</button><button class="gold" id="edS">Save trim</button><button id="edK">★ Use this take</button><button id="edD">Delete</button></div>
+<div id="edM" class="mute"></div>
+</div></div>
+<div id="pl" class="ov hidden"><div class="card"><video id="plV" playsinline></video><div class="row"><button id="plN">Next ›</button><button id="plX">Stop</button><span id="plPos" class="mute"></span></div></div></div>
+
+<!-- Cast member's own link -->
+<section id="v-me" class="wrap hidden"><div id="meBody"></div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+<script>
+{
+const API="https://orzkuehtrtmqcmrjgmag.supabase.co/functions/v1/film";
+const KEY="sb_publishable_TC5_nMJEVzQ-kKtjIBVVJw_k1KjHXN5";
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hp=new URLSearchParams(location.hash.slice(1));
+let code=hp.get("c")||"";
+try{if(code)localStorage.setItem("ffc",code);else code=localStorage.getItem("ffc")||""}catch(e){}
+let off=0; // server clock minus ours
+function toast(t,ms=3000){const m=$("msg");m.textContent=t;m.classList.remove("hidden");clearTimeout(toast.t);toast.t=setTimeout(()=>m.classList.add("hidden"),ms)}
+async function api(action,body={}){
+ const r=await fetch(API,{method:"POST",headers:{"content-type":"application/json",apikey:KEY},body:JSON.stringify({code,action,...body})});
+ const j=await r.json().catch(()=>({error:"bad reply"}));
+ if(!r.ok)throw new Error(j.error||("HTTP "+r.status));
+ if(j.now)off=j.now-Date.now();
+ return j;
+}
+const show=v=>["start","phone","tv","edit","me"].forEach(x=>$("v-"+x).classList.toggle("hidden",x!==v));
+const setMode=m=>{hp.set("m",m);hp.set("c",code);location.hash=hp.toString();boot()};
+
+/* ---------- PHONE ---------- */
+let st=null,stream=null,rec=null,chunks=[],recStart=0,blob=null,mime="",busy=false,queue=[],autoStop=0;
+const MAXS=45;
+async function startCam(){
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:{echoCancellation:false,noiseSuppression:true}});
+  $("cam").srcObject=stream;
+ }catch(e){$("pState").textContent="Camera blocked: "+e.message+". Allow camera and microphone, then reload."}
+}
+function pickMime(){for(const t of["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9,opus","video/webm"])if(window.MediaRecorder&&MediaRecorder.isTypeSupported(t))return t;return ""}
+function put(id,html){const e=$(id);if(e.dataset.k!==html){e.innerHTML=html;e.dataset.k=html}}
+async function phoneTick(){try{st=await api("studio_get",{device:"phone"});renderPhone()}catch(e){$("pUp").textContent="Offline… retrying"}}
+function renderPhone(){
+ if(!st)return;
+ $("pUp").textContent=queue.length?`Uploading ${queue.length}…`:"✓ All saved";
+ const p=st.cast.find(c=>c.role===st.person);
+ $("pWho").textContent=p?`On set: ${p.name}`:"Pick who's on set";
+ put("pPeople",st.cast.map(c=>`<button data-person="${esc(c.role)}" ${busy?"disabled":""} style="${c.role===st.person?"border-color:var(--gold)":""}">${esc(c.name)}<br><span class="mute" style="font-weight:400;font-size:14px">${c.done}/${c.total} done</span></button>`).join(""));
+ put("pScenes",st.list.map((s,i)=>`<button data-shot="${s.n}" ${busy?"disabled":""} style="${s.n===st.shot?"border-color:var(--gold)":""}">Scene ${i+1} ${s.done?'<span class="tick">✓</span>':""}</button>`).join(""));
+ const ph=st.phase||"idle";
+ let ctl="";
+ if(!p||st.shot==null)ctl=`<span class="mute">${p?"Pick a scene.":"Tap your name."}</span>`;
+ else if(ph==="idle")ctl=`<button class="red big" id="goRec">● Record</button>`;
+ else if(ph==="countdown")ctl=`<span class="mute">Get ready…</span>`;
+ else if(ph==="recording")ctl=`<span class="rec">Recording</span><button class="big" id="stopRec">■ Stop</button>`;
+ else if(ph==="review")ctl=`<button class="gold big" id="keep">✓ Keep it</button><button class="big" id="again">↺ Go again</button>`;
+ if(ph==="review"&&!blob)ctl=`<button class="big" id="again">↺ Back</button>`;
+ if(ph==="recording"&&!rec)ctl=`<button class="big" id="again">↺ Reset</button>`;
+ if($("pCtl").dataset.k!==ctl){$("pCtl").innerHTML=ctl;$("pCtl").dataset.k=ctl}
+ const sc=st.scene;
+ $("pState").textContent=sc?`${sc.title}${sc.place?" · "+sc.place:""}`:"";
+}
+async function set(patch){try{st=await api("studio_set",patch);renderPhone()}catch(e){toast("Couldn't reach the studio: "+e.message)}}
+async function doRecord(){
+ if(!stream){toast("No camera yet");return}
+ mime=pickMime();busy=true;
+ await set({phase:"countdown"});
+ const cd=$("cd");cd.classList.remove("hidden");
+ for(const n of[3,2,1]){cd.textContent=n;await new Promise(r=>setTimeout(r,1000))}
+ cd.classList.add("hidden");
+ chunks=[];blob=null;
+ rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:8e6}:{videoBitsPerSecond:8e6});
+ rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+ rec.onstop=()=>{blob=new Blob(chunks,{type:rec.mimeType||mime||"video/mp4"});blob.dur=(Date.now()-recStart)/1000;rec=null;const v=$("rev");v.src=URL.createObjectURL(blob);v.classList.remove("hidden");$("cam").classList.add("hidden");v.play().catch(()=>{});set({phase:"review"})};
+ recStart=Date.now();rec.start(1000);
+ autoStop=setTimeout(()=>{if(rec){toast("Max length reached");rec.stop()}},MAXS*1000);
+ set({phase:"recording"});
+}
+function stopRec(){clearTimeout(autoStop);if(rec&&rec.state!=="inactive")rec.stop()}
+function backToCam(){const v=$("rev");v.pause();if(v.src)URL.revokeObjectURL(v.src);v.removeAttribute("src");v.classList.add("hidden");$("cam").classList.remove("hidden");blob=null;busy=false}
+async function keep(){
+ const b=blob,shot=st.shot,person=st.person;
+ queue.push({b,shot,person,tries:0});backToCam();
+ // move to next unfinished scene for this person
+ const nx=st.list.find(s=>s.n!==shot&&!s.done);
+ await set({phase:"idle",...(nx?{shot:nx.n}:{})});
+ pump();
+}
+async function pump(){
+ if(pump.on)return;pump.on=true;
+ while(queue.length){
+  const q=queue[0];renderPhone();
+  try{
+   const ext=/mp4/.test(q.b.type)?"mp4":/webm/.test(q.b.type)?"webm":"mov";
+   const u=await api("upload_url",{shot:q.shot,ext});
+   const r=await fetch(u.signedUrl,{method:"PUT",headers:{"content-type":q.b.type.split(";")[0]},body:q.b});
+   if(!r.ok)throw new Error("upload "+r.status+" "+(await r.text()).slice(0,120));
+   await api("add_take",{shot:q.shot,person:q.person,path:u.path,duration:q.b.dur});
+   queue.shift();toast("✓ Take saved");
+  }catch(e){q.tries++;toast("Upload problem, retrying: "+e.message,4000);await new Promise(r=>setTimeout(r,Math.min(30000,2000*q.tries)))}
+ }
+ pump.on=false;renderPhone();
+}
+addEventListener("beforeunload",e=>{if(queue.length){e.preventDefault();e.returnValue=""}});
+$("v-phone").addEventListener("click",e=>{
+ const p=e.target.closest("[data-person]");if(p){const role=p.dataset.person;set({person:role,shot:null,phase:"idle"}).then(()=>{const f=st.list.find(s=>!s.done)||st.list[0];if(f)set({shot:f.n})});return}
+ const s=e.target.closest("[data-shot]");if(s){set({shot:+s.dataset.shot,phase:"idle"});return}
+ const id=e.target.closest("button")?.id;
+ if(id==="goRec")doRecord();if(id==="stopRec")stopRec();if(id==="keep")keep();
+ if(id==="again"){backToCam();set({phase:"idle"})}
+});
+
+/* ---------- TV ---------- */
+async function tvTick(){try{st=await api("studio_get");renderTV()}catch(e){$("tvStatus").textContent="Offline… retrying"}}
+function renderTV(){
+ if(!st)return;
+ $("tvStatus").textContent=st.phone?"📱 Phone connected":"📱 Waiting for the phone…";
+ const p=st.cast.find(c=>c.role===st.person),sc=st.scene,ph=st.phase||"idle";
+ const left=3-((Date.now()+off)-st.phase_at)/1000;
+ if(ph==="countdown"&&left>0){$("tvBody").innerHTML=`<div class="cdn">${Math.ceil(left)}</div>`;return}
+ if(!p){$("tvBody").innerHTML=`<h1 style="font-size:9vw">Lights, camera…</h1><p class="meta">Tap your name on the phone to begin.</p>`;return}
+ if(!sc){$("tvBody").innerHTML=`<div class="who">${esc(p.name)}</div><p class="meta">Pick a scene on the phone.</p>`;return}
+ const i=st.list.findIndex(s=>s.n===sc.n);
+ $("tvBody").innerHTML=`
+ <div class="row" style="justify-content:space-between"><div class="who">${esc(p.name)}</div><div class="meta">${ph==="recording"?'<span class="rec" style="font-size:3vw">REC</span>':ph==="review"?"Watch it back on the phone: keep it or go again":`Scene ${i+1} of ${st.list.length}`}</div></div>
+ <div class="title">${esc(sc.title)}</div>
+ ${sc.place||sc.props?`<div class="meta">${sc.place?"📍 "+esc(sc.place):""}${sc.props?" · Props: "+esc(sc.props):""}</div>`:""}
+ ${sc.do?.length?`<ol>${sc.do.map(d=>`<li>${esc(d)}</li>`).join("")}</ol>`:""}
+ ${sc.lines?.length?`<div class="lines">${sc.lines.map(l=>`<p>${esc(typeof l==="string"?l:l.text)}</p>`).join("")}</div>`:""}
+ ${sc.bigger?`<div class="bigger">Want to go bigger? ${esc(sc.bigger)}</div>`:""}`;
+}
+
+/* ---------- EDIT ---------- */
+let takes=[],cast=[],ed=null;
+const nameOf=r=>(cast.find(c=>c.role===r)||{}).name||r;
+async function loadEdit(){
+ try{const [t,s]=await Promise.all([api("takes"),api("studio_get")]);takes=t.takes;cast=s.cast;renderEdit()}catch(e){toast(e.message)}
+}
+function keepers(){
+ const by={};takes.forEach(t=>{const k=t.shot+"|"+t.person;(by[k]=by[k]||[]).push(t)});
+ const order=cast.map(c=>c.role);
+ return Object.values(by).map(a=>a.find(t=>t.keep)||a[a.length-1]).sort((a,b)=>a.shot-b.shot||order.indexOf(a.person)-order.indexOf(b.person));
+}
+function renderEdit(){
+ const shots=[...new Set(takes.map(t=>t.shot))].sort((a,b)=>a-b);
+ $("eList").innerHTML=shots.length?shots.map(n=>`<div class="shot card"><h2 style="font-size:26px">Shot ${n}</h2>${cast.map(c=>{const ts=takes.filter(t=>t.shot===n&&t.person===c.role);return ts.length?`<div class="row" style="margin-top:6px"><strong style="width:7em">${esc(c.name)}</strong>${ts.map((t,i)=>`<button data-take="${esc(t.id)}" style="${t.keep?"border-color:var(--gold)":""}">${t.keep?"★ ":""}Take ${i+1}${t.fine_tuned?" ✂":""}</button>`).join("")}</div>`:""}).join("")}</div>`).join(""):`<p class="mute">No takes yet.</p>`;
+}
+function fmt(x){return(+x).toFixed(1)+"s"}
+function openEd(id){
+ ed=takes.find(t=>t.id===id);if(!ed)return;
+ $("edT").textContent=`Shot ${ed.shot} · ${nameOf(ed.person)}`;$("edM").textContent="";
+ const v=$("edV");v.src=ed.url;
+ v.onloadedmetadata=()=>{const d=isFinite(v.duration)?v.duration:(ed.duration||30);["edIn","edOut"].forEach(k=>$(k).max=d.toFixed(1));$("edIn").value=ed.trim_in||0;$("edOut").value=ed.trim_out??d;edShow()};
+ $("ed").classList.remove("hidden");
+}
+function edShow(){$("edInV").textContent=fmt($("edIn").value);$("edOutV").textContent=fmt($("edOut").value)}
+let edLoop=false;
+$("edV").ontimeupdate=()=>{if(edLoop&&$("edV").currentTime>=+$("edOut").value){$("edV").pause();edLoop=false}};
+$("edIn").oninput=()=>{edShow();$("edV").currentTime=+$("edIn").value};
+$("edOut").oninput=()=>{edShow();$("edV").currentTime=+$("edOut").value};
+$("edSI").onclick=()=>{$("edIn").value=$("edV").currentTime.toFixed(1);edShow()};
+$("edSO").onclick=()=>{$("edOut").value=$("edV").currentTime.toFixed(1);edShow()};
+$("edP").onclick=()=>{$("edV").currentTime=+$("edIn").value;edLoop=true;$("edV").play().catch(()=>{})};
+$("edX").onclick=()=>{$("edV").pause();$("ed").classList.add("hidden");loadEdit()};
+$("edS").onclick=async()=>{const a=+$("edIn").value,b=+$("edOut").value;if(b<=a){$("edM").textContent="End must be after start";return}try{await api("update_take",{id:ed.id,trim_in:a,trim_out:b});ed.trim_in=a;ed.trim_out=b;$("edM").textContent="✓ Saved"}catch(e){$("edM").textContent=e.message}};
+$("edK").onclick=async()=>{try{await api("update_take",{id:ed.id,keep:true});$("edM").textContent="★ This take will be used"}catch(e){$("edM").textContent=e.message}};
+let delArm=false;
+$("edD").onclick=async()=>{if(!delArm){delArm=true;$("edD").textContent="Tap again to delete";setTimeout(()=>{delArm=false;$("edD").textContent="Delete"},4000);return}try{await api("delete_take",{id:ed.id});$("edX").click()}catch(e){$("edM").textContent=e.message}};
+$("v-edit").addEventListener("click",e=>{const t=e.target.closest("[data-take]");if(t)openEd(t.dataset.take)});
+$("eRef").onclick=loadEdit;
+// play in order
+let pq=[],pi=0;
+const plV=$("plV");
+function plNext(){pi++;if(pi>=pq.length){$("plPos").textContent="The end";plV.pause();return}const t=pq[pi];$("plPos").textContent=`${pi+1}/${pq.length} · shot ${t.shot} · ${nameOf(t.person)}`;plV.src=t.url;plV.onloadedmetadata=()=>{plV.currentTime=t.trim_in||0;plV.play().catch(()=>{})}}
+plV.ontimeupdate=()=>{const t=pq[pi];if(t&&t.trim_out!=null&&plV.currentTime>=t.trim_out)plNext()};
+plV.onended=plNext;
+$("eAll").onclick=async()=>{await loadEdit();pq=keepers();if(!pq.length){toast("No takes yet");return}pi=-1;$("pl").classList.remove("hidden");plNext()};
+$("plN").onclick=plNext;$("plX").onclick=()=>{plV.pause();$("pl").classList.add("hidden")};
+// download numbered clips (zip)
+$("eDl").onclick=async()=>{
+ await loadEdit();const ks=keepers();if(!ks.length){toast("No takes yet");return}
+ if(!window.JSZip){toast("Zip tool still loading, try again");return}
+ const zip=new JSZip();let notes="Clips in story order. Trims to apply in iMovie (seconds):\n\n";
+ for(let i=0;i<ks.length;i++){
+  const t=ks[i],ext=t.path.split(".").pop(),name=`${String(i+1).padStart(2,"0")} shot${t.shot} ${nameOf(t.person)}.${ext}`;
+  toast(`Fetching ${i+1} of ${ks.length}…`,60000);
+  const b=await (await fetch(t.url)).blob();zip.file(name,b,{binary:true});
+  notes+=`${name}: start ${(+t.trim_in).toFixed(1)}  end ${t.trim_out!=null?(+t.trim_out).toFixed(1):"end"}\n`;
+ }
+ zip.file("00 trims.txt",notes);
+ toast("Packing zip…",60000);
+ const z=await zip.generateAsync({type:"blob",compression:"STORE"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(z);a.download="family-film-clips.zip";document.body.append(a);a.click();a.remove();
+ toast("✓ Downloaded");
+};
+$("wipeBtn").onclick=async()=>{if($("wipeTxt").value!=="WIPE"){toast("Type WIPE first");return}try{const r=await api("wipe",{confirm:"WIPE"});toast(`Wiped ${r.removed} clips`);loadEdit()}catch(e){toast(e.message)}};
+
+/* ---------- CAST MEMBER LINK ---------- */
+function renderMe(j){
+ $("meBody").innerHTML=`<h1 style="font-size:48px;margin-top:16px">Hello ${esc(j.me.name)}</h1><p class="mute">These are your scenes. Nobody else can see them, so keep them to yourself!</p>`+
+ (j.shots.length?j.shots.map((s,i)=>`<div class="card" style="margin-top:14px"><h2 style="font-size:30px">Scene ${i+1}: ${esc(s.title)}</h2>${s.place?`<p class="mute">📍 ${esc(s.place)}${s.props?" · Props: "+esc(s.props):""}</p>`:""}${s.do?.length?`<ol>${s.do.map(d=>`<li>${esc(d)}</li>`).join("")}</ol>`:""}${s.lines?.length?`<div style="font-size:22px;font-weight:800;border-left:4px solid var(--red);padding-left:12px">${s.lines.map(l=>`<p>${esc(typeof l==="string"?l:l.text)}</p>`).join("")}</div>`:""}${s.bigger?`<p class="mute">Want to go bigger? ${esc(s.bigger)}</p>`:""}</div>`).join(""):`<p>No scenes for you yet.</p>`);
+}
+
+/* ---------- BOOT ---------- */
+let timer=0;
+async function boot(){
+ clearInterval(timer);
+ if(!code){show("start");$("startTxt").textContent="Open this page with your own link to begin.";$("startBtns").innerHTML="";return}
+ let j;try{j=await api("me")}catch(e){show("start");$("startTxt").textContent=e.message==="unknown link"?"That link isn't valid.":"Can't reach the studio: "+e.message;return}
+ if(!j.me.director){show("me");renderMe(j);return}
+ const m=hp.get("m");
+ if(m==="phone"){show("phone");if(!stream)startCam();phoneTick();timer=setInterval(phoneTick,1000);return}
+ if(m==="tv"){show("tv");tvTick();timer=setInterval(tvTick,600);return}
+ if(m==="edit"){show("edit");loadEdit();return}
+ show("start");$("startTxt").textContent="Studio link. Which screen is this?";
+ $("startBtns").innerHTML=[["phone","📱 Phone (camera)","Fix it to the TV, screen facing the actor"],["tv","📺 TV (autocue)","The MacBook on the big screen"],["edit","🎬 Takes & film","Watch, trim and download. Spoilers!"]].map(([k,a,b])=>`<button data-mode="${k}" style="text-align:left;min-height:110px">${a}<br><span class="mute" style="font-weight:400">${b}</span></button>`).join("");
+}
+$("startBtns").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(b)setMode(b.dataset.mode)});
+addEventListener("hashchange",()=>{const n=new URLSearchParams(location.hash.slice(1));if(n.get("m")!==hp.get("m")){hp.set("m",n.get("m")||"");boot()}});
+boot();
+}
+</script>
+</body>
+</html>
