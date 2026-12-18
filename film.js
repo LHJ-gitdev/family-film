@@ -56,6 +56,55 @@ function railway(c, t, going) {
   snow(c, t * (going ? 1.6 : 1), going ? -170 : 14);
 }
 const ART = {
+  // The hotel pictures.
+  hotel(c, t) {
+    wood(c, t * .4, ["#050b1c", "#10264a", "#4a6480"], ["#27405a", "#12253a", "#0a1828", "150,180,210"], 14); const g = c.createLinearGradient(0, 880, 0, H); g.addColorStop(0, "#7c98b5"); g.addColorStop(1, "#13243a"); c.fillStyle = g; c.beginPath(); c.ellipse(960, 1290, 1900, 400, 0, 0, TAU); c.fill();
+    const block = (x, y, w, h) => { c.fillStyle = "#3a1a22"; c.fillRect(x, y, w, h); c.fillStyle = "#1c2433"; c.beginPath(); c.moveTo(x - 14, y); c.lineTo(x + 24, y - 58); c.lineTo(x + w - 24, y - 58); c.lineTo(x + w + 14, y); c.fill(); c.fillStyle = "#eaf1fa"; c.beginPath(); c.moveTo(x + 16, y - 46); c.quadraticCurveTo(x + w / 2, y - 82, x + w - 16, y - 46); c.quadraticCurveTo(x + w / 2, y - 52, x + 16, y - 46); c.fill(); };
+    block(430, 660, 360, 250); block(1130, 660, 360, 250); block(740, 600, 440, 310); const r = rnd(4);
+    const win = (x, y) => { const on = r() > .22, f = .8 + .2 * Math.sin(t * (1 + r() * 2) + r() * 6); c.fillStyle = on ? `rgba(255,198,110,${f})` : "#1a1420"; c.beginPath(); c.roundRect(x, y, 34, 48, [17, 17, 3, 3]); c.fill(); };
+    for (let j = 0; j < 3; j++) { for (let i = 0; i < 5; i++) { win(456 + i * 62, 682 + j * 74); win(1182 + i * 60, 682 + j * 74); } for (let i = 0; i < 6; i++) if (j < 2 || i < 1 || i > 4) win(772 + i * 68, 628 + j * 78); }
+    c.fillStyle = "#b98243"; c.fillRect(850, 800, 220, 12); c.fillStyle = "#6b1a1c"; c.beginPath(); c.moveTo(850, 812); c.lineTo(1070, 812); c.lineTo(1094, 842); c.lineTo(826, 842); c.fill(); c.fillStyle = "#ffd08a"; c.fillRect(905, 842, 110, 70); c.fillStyle = "#3b1a0e"; c.fillRect(957, 842, 6, 70); c.fillStyle = "#8d1f22"; c.beginPath(); c.moveTo(908, 912); c.lineTo(1012, 912); c.lineTo(1130, H); c.lineTo(790, H); c.fill();
+    lit(c, () => { dab(c, "255,170,80", 960, 860, 420, .5); dab(c, "255,160,70", 960, 760, 760, .25, 260); for (let i = 0; i < 24; i++) dab(c, ["255,90,70", "110,220,130", "255,214,120", "120,170,255"][i % 4], 440 + i * 45.5, 668 - (i > 6 && i < 17 ? 62 : 0) + Math.sin(i * 1.7) * 6, 15, .55 + .45 * Math.sin(t * 2.4 + i * 1.3)); for (const x of [812, 1108]) { dab(c, "255,190,100", x, 880, 90, .8); dab(c, "255,245,215", x, 880, 18, 1); } }); snow(c, t);
+  },
+  kitchen(c, t) { // copper pans, steam, and one very empty roasting tin
+    grad(c, "#0c0503", "#2c140a", "#1a0b05"); const f = .86 + .1 * Math.sin(t * 6);
+    c.fillStyle = "#1d0e08"; for (let j = 0; j < 8; j++) for (let i = -1; i < 17; i++) c.fillRect(i * 120 + (j % 2) * 60 + 3, 540 + j * 40 + 3, 114, 34); c.fillStyle = "#7a4a1f"; c.fillRect(170, 552, 1580, 12);
+    for (let i = 0; i < 8; i++) { const x = 270 + i * 197, q = 34 + (i * 37 % 26), sw = Math.sin(t * 1.2 + i) * 3, k = c.createRadialGradient(x - 14, 650, 4, x, 660, q * 1.5); k.addColorStop(0, "#ffd09a"); k.addColorStop(.35, "#c46a32"); k.addColorStop(1, "#5a2410"); c.fillStyle = "#4b2a14"; c.fillRect(x - 5 + sw / 2, 560, 10, 62); c.fillStyle = k; c.beginPath(); c.arc(x + sw, 655, q, 0, TAU); c.fill(); }
+    c.fillStyle = "#6a3a1b"; c.fillRect(0, 900, W, 26); c.fillStyle = "#3a1c0c"; c.fillRect(0, 926, W, 160);
+    const tin = c.createLinearGradient(0, 810, 0, 905); tin.addColorStop(0, "#9aa2ad"); tin.addColorStop(1, "#3c4250"); c.fillStyle = "#23262e"; c.beginPath(); c.ellipse(960, 822, 250, 34, 0, 0, TAU); c.fill(); c.fillStyle = tin; c.beginPath(); c.moveTo(710, 822); c.quadraticCurveTo(960, 892, 1210, 822); c.lineTo(1170, 902); c.lineTo(750, 902); c.fill(); c.strokeStyle = "#c3cad4"; c.lineWidth = 7; c.beginPath(); c.ellipse(960, 822, 250, 34, 0, 0, TAU); c.stroke();
+    c.save(); c.translate(1010, 826); c.rotate(-.2); c.fillStyle = "#efe2c6"; c.fillRect(-60, -7, 120, 14); for (const [a, b] of [[-62, -9], [-62, 9], [62, -9], [62, 9]]) { c.beginPath(); c.arc(a, b, 13, 0, TAU); c.fill(); } c.restore(); // one bone left
+    c.fillStyle = "rgba(240,226,200,.75)"; for (let i = 0; i < 6; i++) { const x = 1270 + i * 100, y = i % 2 ? 958 : 996; c.beginPath(); c.ellipse(x, y, 17, 14, 0, 0, TAU); c.fill(); for (let j = -1; j < 3; j++) { c.beginPath(); c.arc(x + 17 - Math.abs(j - .5) * 4, y - 15 + j * 11 + 4, 6, 0, TAU); c.fill(); } } // paw prints
+    lit(c, () => { dab(c, "255,140,50", 260, 900, 620, .5 * f, 420); dab(c, "255,170,90", 960, 740, 760, .22, 300); for (let i = 0; i < 9; i++) { const k = (t * .12 + i / 9) % 1; dab(c, "215,205,195", 330 + Math.sin(i * 2 + t * .6) * 50 + k * 60, 880 - k * 420, 60 + k * 150, .2 * Math.sin(k * Math.PI)); } });
+  },
+  dining(c, t) { // a candlelit table, and a grand silver dome
+    grad(c, "#0a0306", "#2a0d14", "#12050a"); for (let i = 0; i < 13; i++) { const x = i * 160 - 40, q = c.createLinearGradient(x, 0, x + 160, 0); q.addColorStop(0, "#2a0a10"); q.addColorStop(.5, "#571820"); q.addColorStop(1, "#2a0a10"); c.fillStyle = q; c.fillRect(x, 0, 160, 900); }
+    const g = c.createLinearGradient(0, 880, 0, H); g.addColorStop(0, "#f2e6d2"); g.addColorStop(1, "#8c7a68"); c.fillStyle = g; c.beginPath(); c.ellipse(960, 1150, 1250, 290, 0, 0, TAU); c.fill();
+    const lift = ease((t - 2.4) / 3) * 150, dome = c.createLinearGradient(760, 0, 1160, 0); for (const [o, k] of [[0, "#59606c"], [.28, "#f4f7fb"], [.5, "#9ba4b1"], [.8, "#dfe5ec"], [1, "#4c525d"]]) dome.addColorStop(o, k);
+    c.fillStyle = "#7c8591"; c.beginPath(); c.ellipse(960, 944, 250, 38, 0, 0, TAU); c.fill(); c.fillStyle = "#dfe5ec"; c.beginPath(); c.ellipse(960, 936, 250, 36, 0, 0, TAU); c.fill(); c.fillStyle = "#aab3bf"; c.beginPath(); c.ellipse(960, 936, 190, 25, 0, 0, TAU); c.fill();
+    c.save(); c.translate(0, -lift); c.fillStyle = dome; c.beginPath(); c.ellipse(960, 932, 200, 205, 0, Math.PI, TAU); c.ellipse(960, 932, 200, 26, 0, 0, Math.PI); c.fill(); c.fillStyle = "#b98243"; c.beginPath(); c.arc(960, 716, 17, 0, TAU); c.fill(); c.restore();
+    for (const x of [430, 620, 1300, 1490]) { const y = x === 430 || x === 1490 ? 740 : 790, f = .85 + .15 * Math.sin(t * 8 + x); c.fillStyle = "#b98243"; c.fillRect(x - 7, y + 90, 14, 90); c.beginPath(); c.ellipse(x, y + 182, 46, 12, 0, 0, TAU); c.fill(); c.fillStyle = "#f6ecd8"; c.fillRect(x - 11, y, 22, 92); lit(c, () => { dab(c, "255,160,70", x, y - 20, 240, .5 * f); dab(c, "255,205,110", x, y - 22, 20, f, 40); dab(c, "255,250,225", x, y - 14, 9, 1, 20); }); }
+    lit(c, () => { const k = ease((t - 3) / 2); for (let i = 0; i < 16; i++) dab(c, "255,236,180", 960 + Math.cos(i * 2.4) * (40 + i * 9), 915 - ((t * 24 + i * 23) % 130), 9, k * (.5 + .5 * Math.sin(t * 5 + i))); });
+  },
+  plate(c, t) { // one fork, hovering over nothing at all
+    grad(c, "#060204", "#1a070c", "#0c0306"); lit(c, () => dab(c, "255,190,110", 960, 820, 900, .34, 420)); c.fillStyle = "#1e0a0f"; c.beginPath(); c.ellipse(960, 930, 560, 130, 0, 0, TAU); c.fill();
+    const p = c.createLinearGradient(500, 800, 1400, 1040); p.addColorStop(0, "#fffaf0"); p.addColorStop(1, "#b3a594"); c.fillStyle = p; c.beginPath(); c.ellipse(960, 912, 520, 120, 0, 0, TAU); c.fill(); c.strokeStyle = "#c9963f"; c.lineWidth = 7; c.beginPath(); c.ellipse(960, 912, 496, 112, 0, 0, TAU); c.stroke(); c.fillStyle = "#e4d9c8"; c.beginPath(); c.ellipse(960, 918, 350, 74, 0, 0, TAU); c.fill();
+    c.save(); c.translate(985, 876 - 46 * Math.abs(Math.sin(t * .55))); c.rotate(.62); const m = c.createLinearGradient(-20, 0, 20, 0); m.addColorStop(0, "#8a929e"); m.addColorStop(.5, "#ffffff"); m.addColorStop(1, "#7a828e"); c.fillStyle = m; for (const x of [-21, -7, 7, 21]) c.fillRect(x - 3.5, -70, 7, 74); c.beginPath(); c.moveTo(-25, -10); c.lineTo(25, -10); c.quadraticCurveTo(24, -62 - 40, 7, -118); c.lineTo(6, -380); c.lineTo(-6, -380); c.lineTo(-7, -118); c.quadraticCurveTo(-24, -102, -25, -10); c.fill(); c.restore();
+    lit(c, () => { for (let i = 0; i < 12; i++) dab(c, "255,240,200", 760 + i * 36, 880 - ((t * 18 + i * 31) % 120), 7, .5 + .5 * Math.sin(t * 4 + i)); });
+  },
+  dog(c, t) { // the guilty party, full and fast asleep by the fire
+    grad(c, "#0a0403", "#2b1109", "#160805"); const f = .82 + .12 * Math.sin(t * 7.3) + .06 * Math.sin(t * 12.1);
+    c.fillStyle = "#3d231a"; c.fillRect(1180, 520, 520, 420); c.fillStyle = "#6a4130"; c.fillRect(1140, 500, 600, 40); c.fillStyle = "#070303"; c.beginPath(); c.roundRect(1250, 600, 380, 340, [150, 150, 0, 0]); c.fill();
+    for (const [x, k] of [[1200, "#a3262a"], [1640, "#2f6b45"]]) { c.fillStyle = k; c.fillRect(x, 548, 38, 74); c.beginPath(); c.ellipse(x + 30, 626, 34, 20, .2, 0, TAU); c.fill(); c.fillStyle = "#f3ead9"; c.fillRect(x - 5, 540, 48, 18); }
+    lit(c, () => { for (let i = 0; i < 16; i++) { const k = (t * .9 + i / 16) % 1; dab(c, k < .4 ? "255,190,80" : "255,90,20", 1440 + Math.sin(i * 2.1 + t) * 90 * (1 - k * .5), 925 - k * 220, 70 * (1 - k) + 18, .65 * (1 - k) * f, 90 * (1 - k) + 26); } });
+    c.fillStyle = "#1d0c07"; c.fillRect(0, 940, W, 140); c.fillStyle = "#6d1b1e"; c.beginPath(); c.ellipse(800, 985, 640, 66, 0, 0, TAU); c.fill(); c.strokeStyle = "#c08a3e"; c.lineWidth = 6; c.beginPath(); c.ellipse(800, 985, 606, 56, 0, 0, TAU); c.stroke();
+    const b = 1 + .035 * Math.sin(t * 1.7), coat = c.createRadialGradient(900, 820, 30, 790, 880, 330); coat.addColorStop(0, "#d99a55"); coat.addColorStop(.6, "#9c5a28"); coat.addColorStop(1, "#4d260f"); c.fillStyle = coat;
+    c.lineCap = "round"; c.strokeStyle = "#8a4d22"; c.lineWidth = 26; c.beginPath(); c.moveTo(545, 930); c.quadraticCurveTo(430, 930, 440, 850 + Math.sin(t * 2.4) * 14); c.stroke(); c.beginPath(); c.ellipse(760, 985 - 125 * b, 260, 128 * b, 0, 0, TAU); c.fill();
+    c.fillStyle = "#e9c795"; c.beginPath(); c.ellipse(790, 905, 150, 62 * b, 0, 0, TAU); c.fill(); c.fillStyle = "#a8632d"; for (const x of [620, 880]) { c.beginPath(); c.ellipse(x, 972, 74, 22, 0, 0, TAU); c.fill(); }
+    c.fillStyle = "#b87236"; c.beginPath(); c.ellipse(1040, 905, 104, 80, .12, 0, TAU); c.fill(); c.fillStyle = "#e9c795"; c.beginPath(); c.ellipse(1112, 934, 66, 42, .1, 0, TAU); c.fill(); c.fillStyle = "#20100a"; c.beginPath(); c.ellipse(1166, 914, 22, 17, 0, 0, TAU); c.fill(); c.fillStyle = "#5d2f14"; c.beginPath(); c.ellipse(985, 918, 36, 78, .3, 0, TAU); c.fill();
+    c.strokeStyle = "#20100a"; c.lineWidth = 6; c.beginPath(); c.arc(1062, 890, 20, .2, Math.PI - .2); c.stroke(); c.beginPath(); c.arc(1122, 936, 30, .4, Math.PI - .6); c.stroke();
+    lit(c, () => { dab(c, "255,120,40", 1440, 880, 760, .5 * f, 480); dab(c, "255,150,60", 900, 960, 620, .25 * f, 130); });
+    for (let i = 0; i < 3; i++) { const k = (t * .22 + i / 3) % 1; c.save(); c.globalAlpha = Math.sin(k * Math.PI) * .85; c.fillStyle = "#f3dcae"; c.font = `${36 + k * 46}px ${ITAL}`; c.fillText("z", 1080 + k * 70 + Math.sin(t + i) * 8, 830 - k * 200); c.restore(); }
+  },
   // The railway pictures. Each one matches a line the storyteller says.
   train(c, t) { railway(c, t, 0); },
   homeward(c, t) { railway(c, t, 1); },
@@ -186,6 +235,25 @@ function drawCredits(c, list, t, dur, art = "house") {
   grain(c, .13);
 }
 
+// STARRING: a slowed-down turn to the camera, then a freeze and the character's name slamming in. Marked by a caption that starts with *.
+const SLOW = .75, HOLD = 1.2, TURN = 3.2; // playback speed, seconds frozen, most seconds of the take used
+function starTitle(c, s, t) {
+  const g = c.createLinearGradient(0, 560, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(8,3,1,.88)"); c.fillStyle = g; c.fillRect(0, 560, W, 520);
+  if (s.bill) words(c, s.bill, 130, 76, "#f3d69a", ease(Math.min(t / .4, (s.len - t) / .3)), ITAL, 8);
+  const k = t - s.hit; if (k < 0) return; const gold = once("gold2", () => { const q = c.createLinearGradient(0, -150, 0, 30); q.addColorStop(0, "#fff6d8"); q.addColorStop(.55, "#f0c777"); q.addColorStop(1, "#b98538"); return q; });
+  c.save(); c.translate(W / 2, 960); const z = 1 + .55 * Math.pow(1 - Math.min(1, k / .22), 2); c.scale(z, z); c.globalAlpha = Math.min(1, k / .12); c.textAlign = "center"; c.shadowColor = "#000"; c.shadowBlur = 40; c.fillStyle = gold; let size = 210; do { c.font = `${size}px ${SERIF}`; size -= 6; } while (c.measureText(s.star).width > W - 200 && size > 60); c.fillText(s.star, 0, 0); c.restore();
+  if (k < .35) { c.globalAlpha = .7 * (1 - k / .35); c.fillStyle = "#fff3d0"; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+}
+// A drum roll under the turn, then a brass chord and a crash on the name.
+function fanfare(ctx, master, at, hit, i) {
+  const out = ctx.createGain(); out.gain.value = .5; out.connect(master);
+  const nb = once("crash", () => { const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0); for (let j = 0; j < d.length; j++) d[j] = Math.random() * 2 - 1; return b; });
+  const boom = (q, v) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(120, q); o.frequency.exponentialRampToValueAtTime(48, q + .2); g.gain.setValueAtTime(v, q); g.gain.exponentialRampToValueAtTime(.0001, q + .5); o.connect(g).connect(out); o.start(q); o.stop(q + .55); };
+  for (let q = 0; q < hit - .05; q += .115) boom(at + q, .05 + .16 * q / hit); boom(at + hit, .6);
+  const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain(); n.buffer = nb; nf.type = "highpass"; nf.frequency.value = 4200; ng.gain.setValueAtTime(.13, at + hit); ng.gain.exponentialRampToValueAtTime(.0001, at + hit + 1.6); n.connect(nf).connect(ng).connect(out); n.start(at + hit); n.stop(at + hit + 1.8);
+  const root = [50, 55, 57, 62][i % 4]; for (const m of [0, 7, 12, 16, 19, 24]) for (const d of [-6, 6]) { const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = "sawtooth"; o.frequency.value = 440 * 2 ** ((root + m - 69) / 12); o.detune.value = d; f.type = "lowpass"; f.frequency.setValueAtTime(700, at + hit); f.frequency.linearRampToValueAtTime(2600, at + hit + .1); f.frequency.linearRampToValueAtTime(900, at + hit + 1.1); g.gain.setValueAtTime(0, at + hit); g.gain.linearRampToValueAtTime(.032, at + hit + .03); g.gain.setValueAtTime(.032, at + hit + .6); g.gain.linearRampToValueAtTime(0, at + hit + 1.25); o.connect(f).connect(g).connect(out); o.start(at + hit); o.stop(at + hit + 1.3); }
+}
+
 /* ---------- Sound ---------- */
 // Works out how to balance one clip: which side to use, and how much louder it needs to be.
 function measure(buf, from, to) {
@@ -240,6 +308,9 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
   await Promise.race([fonts(), wait(5000)]);
   const stop = () => { if (cancelled()) throw new Error("stopped"); };
   const steps = plan.steps.map(s => ({ ...s })), report = [];
+  delete memo.crash; const stars = steps.filter(s => s.kind === "clip" && s.caption?.startsWith("*"));
+  stars.forEach((s, i) => { s.star = s.caption.slice(1).trim(); s.caption = ""; s.snappy = false; s.bill = i === 0 ? "Starring" : i === stars.length - 1 ? "and" : ""; s.no = i; });
+  const starTime = (s, a, b) => { s.in = a; s.outAt = Math.min(b, a + TURN); s.hit = (s.outAt - a) / SLOW; s.len = s.hit + HOLD; };
   let lock = null, rec = null, tick = null;
   try {
     for (let i = 0; i < steps.length; i++) {
@@ -255,7 +326,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
     for (const s of steps) if (s.kind === "card" && s.art && !ART[s.art] && !PICS[s.pic]) throw new Error(`the picture "${s.art}" hasn't been drawn yet. Tell Claude`);
 
     // Straight cuts inside a conversation, gentle fades everywhere else.
-    steps.forEach((s, i) => { s.cutIn = s.kind === "clip" && steps[i - 1]?.kind === "clip"; s.cutOut = s.kind === "clip" && steps[i + 1]?.kind === "clip"; });
+    steps.forEach((s, i) => { s.cutIn = s.kind === "clip" && steps[i - 1]?.kind === "clip"; s.cutOut = s.kind === "clip" && steps[i + 1]?.kind === "clip"; if (s.star && !steps[i + 1]?.star) s.cutOut = false; if (!s.star && steps[i - 1]?.star) s.cutIn = false; });
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d", { alpha: false });
     const out = ctx.createMediaStreamDestination(), limit = ctx.createDynamicsCompressor(), trim = ctx.createGain();
     limit.threshold.value = -8; limit.ratio.value = 16; limit.attack.value = .003; limit.release.value = .15; trim.gain.value = 1.7;
@@ -267,7 +338,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
     const prep = async s => {
       if (s.kind !== "clip" || s.v) return; const v = document.createElement("video"); s.v = v; v.playsInline = true; v.muted = !!s.audio; v.preload = "auto"; v.style.cssText = "position:fixed;left:0;top:0;width:4px;height:4px;opacity:.01;pointer-events:none;z-index:19"; document.body.append(v); v.src = URL.createObjectURL(s.blob);
       await new Promise((r, x) => { v.onloadeddata = r; v.onerror = () => x(new Error(`${s.name}'s clip won't open`)); setTimeout(() => x(new Error(`${s.name}'s clip took too long to open`)), 30000); v.load(); });
-      const real = isFinite(v.duration) && v.duration > 0 ? v.duration : s.duration; s.in = s.trim_in || 0; s.outAt = Math.min(s.trim_out ?? real, real); s.len = Math.max(.3, s.outAt - s.in);
+      const real = isFinite(v.duration) && v.duration > 0 ? v.duration : s.duration; s.in = s.trim_in || 0; s.outAt = Math.min(s.trim_out ?? real, real); s.len = Math.max(.3, s.outAt - s.in); if (s.star) { starTime(s, s.in, s.outAt); v.playbackRate = SLOW; }
       v.currentTime = s.in + .001; await Promise.race([new Promise(r => v.onseeked = r), wait(2000)]);
       const m = s.audio ? measure(s.audio, s.in, s.outAt) : { l: 1, r: 0 }; report.push({ shot: s.shot, name: s.name, ...m });
       // Picture and sound play separately: the silent video needs no permission, and its own sound is started to match it.
@@ -277,20 +348,20 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
       if (s.audio?.numberOfChannels === 1) src.connect(l); else { src.connect(split); split.connect(l, 0); split.connect(r, 1); r.connect(s.vol); }
       l.connect(s.vol); s.vol.connect(limit);
     };
-    for (const s of steps) if (s.kind === "clip") s.len = (s.trim_out ?? s.duration) - (s.trim_in || 0);
+    for (const s of steps) if (s.kind === "clip") { s.len = (s.trim_out ?? s.duration) - (s.trim_in || 0); if (s.star) starTime(s, s.trim_in || 0, s.trim_out ?? s.duration); }
     const total = steps.reduce((a, s) => a + s.len, 0);
     try { lock = await navigator.wakeLock?.request("screen"); } catch {}
 
     let cur = null, t0 = 0;
     const draw = () => {
       if (!cur) { c.fillStyle = "#000"; c.fillRect(0, 0, W, H); return; }
-      const s = cur, t = s.kind === "clip" ? Math.max(0, s.v.currentTime - s.in) : (performance.now() - t0) / 1000;
+      const s = cur, t = s.kind === "clip" && !s.star ? Math.max(0, s.v.currentTime - s.in) : (performance.now() - t0) / 1000;
       if (s.kind === "card") drawCard(c, s, t);
       else if (s.kind === "credits") drawCredits(c, plan.credits, t, s.len, s.art);
       else {
         const v = s.v, vw = v.videoWidth, vh = v.videoHeight; if (!vw && s.cutOut) return; c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
-        if (vw) { const k = (vw >= vh ? Math.max : Math.min)(W / vw, H / vh), w = vw * k, h = vh * k; c.drawImage(v, (W - w) / 2, (H - h) / 2, w, h); }
-        age(c);
+        if (vw) { const k = (vw >= vh ? Math.max : Math.min)(W / vw, H / vh), z = s.star ? 1 + t * .02 : 1, w = vw * k * z, h = vh * k * z; c.drawImage(v, (W - w) / 2, (H - h) / 2, w, h); }
+        age(c); if (s.star) starTitle(c, s, t);
         const gone = Math.min(4.2, s.len); if (s.caption && t < gone) { // the character's name, once, documentary style. Never the actor's
           c.save(); c.globalAlpha = ease(Math.min(t - .3, gone - t) / .8); const g = c.createLinearGradient(0, 760, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.7)"); c.fillStyle = g; c.fillRect(0, 760, W, 320);
           c.textAlign = "left"; c.shadowColor = "#000"; c.shadowBlur = 18; c.fillStyle = "#f3d69a"; c.font = `104px ${SERIF}`; const [big, small] = s.caption.split("|"); c.fillText(big, 110, small ? 946 : 1000); if (small) { c.fillStyle = "#fff6e0"; c.font = `50px ${ITAL}`; c.fillText(small, 114, 1010); } c.restore();
@@ -309,7 +380,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
     let done = 0;
     for (let i = 0; i < steps.length; i++) {
       const s = steps[i], next = steps.slice(i + 1).find(x => x.kind === "clip"); await prep(s);
-      if (s.kind === "clip") { await Promise.race([s.v.play(), wait(5000).then(() => { throw new Error(`${s.name}'s clip wouldn't play`); })]); if (s.src) s.src.start(ctx.currentTime, s.v.currentTime); s.vol.gain.setTargetAtTime(1, ctx.currentTime, .05); music.level(.1, .6); }
+      if (s.kind === "clip") { await Promise.race([s.v.play(), wait(5000).then(() => { throw new Error(`${s.name}'s clip wouldn't play`); })]); if (s.star) { fanfare(ctx, limit, ctx.currentTime, s.hit, s.no); music.level(0, .15); } else { if (s.src) s.src.start(ctx.currentTime, s.v.currentTime); s.vol.gain.setTargetAtTime(1, ctx.currentTime, .05); music.level(.1, .6); } }
       else if (s.voices) { let at = ctx.currentTime + s.lead; for (const v of s.voices) { // one narrator after the other; only he gets the echo
         const n = ctx.createBufferSource(), g = ctx.createGain(), m = measure(v.audio, 0, v.audio.duration); n.buffer = v.audio; g.gain.value = m.gain || 1; n.connect(g); g.connect(limit);
         if (v.who !== "her") { const room = ctx.createGain(); room.gain.value = .2; g.connect(room).connect(music.hall); } n.start(at); at += v.audio.duration + .3; } }
@@ -317,14 +388,14 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
       t0 = performance.now(); cur = s; if (next) prep(next).catch(() => { next.v = null; });
       const began = performance.now(); let fading = false;
       for (;;) {
-        stop(); const t = s.kind === "clip" ? s.v.currentTime - s.in : (performance.now() - t0) / 1000;
+        stop(); const t = s.kind === "clip" && !s.star ? s.v.currentTime - s.in : (performance.now() - t0) / 1000; if (s.star && s.v.currentTime >= s.outAt) s.v.pause();
         if (s.kind === "clip" && !s.seen && t > Math.min(.6, s.len / 2)) { // never hand over a film with blank scenes
           s.seen = true; const p = layer(16, 9), k = p.getContext("2d", { willReadFrequently: true }); k.drawImage(s.v, 0, 0, 16, 9); const d = k.getImageData(0, 0, 16, 9).data; let top = 0; for (let j = 0; j < d.length; j += 4) top = Math.max(top, d[j], d[j + 1], d[j + 2]);
           if (!s.v.videoWidth || top < 6) throw new Error(`${s.name}'s scene has no picture in this browser`);
         }
-        if (s.kind === "clip" && !fading && t > s.len - .2) { fading = true; s.vol.gain.setTargetAtTime(0, ctx.currentTime, .05); }
+        if (s.kind === "clip" && !s.star && !fading && t > s.len - .2) { fading = true; s.vol.gain.setTargetAtTime(0, ctx.currentTime, .05); }
         say("Making your film", Math.min(1, (done + Math.min(t, s.len)) / total), total - done - t);
-        if (t >= s.len - .02 || s.v?.ended || 0) break;
+        if (t >= s.len - .02 || (s.v?.ended && !s.star)) break;
         if (performance.now() - began > (s.len + 10) * 1000) throw new Error(`${s.name ? s.name + "'s scene" : "a card"} got stuck`); await wait(25);
       }
       done += s.len; if (s.v) { s.v.pause(); s.v.remove(); try { s.src?.stop(); } catch {} const u = s.v.src; s.v = { currentTime: s.in + s.len, videoWidth: 0 }; URL.revokeObjectURL(u); s.blob = null; }
