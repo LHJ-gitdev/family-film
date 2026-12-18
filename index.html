@@ -58,6 +58,29 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 #pState{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.45em}
 #pCtl{min-height:72px}
 #pOff{position:absolute;inset:0;z-index:6;background:#000;border:0;border-radius:0;color:var(--mute);font-weight:600;font-size:22px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center}
+/* Reading the TV (character card, wrap): just words and one button. */
+#v-phone.brief #pStage{display:none}
+#v-phone.brief #pSide{width:auto;flex:1;text-align:center}
+#v-phone.brief #pState{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:normal;font-size:24px;line-height:1.3}
+#v-phone.brief #pCtl{flex:none;flex-direction:row}
+#v-phone.brief #pCtl .big{flex:1;min-height:84px;font-size:26px}
+/* Filming: the camera fills the phone, with one round button on top. */
+#v-phone.full{padding:0}
+#v-phone.full #pStage{position:absolute;inset:0;border-radius:0}
+#v-phone.full #pSide{position:absolute;inset:0;width:auto;pointer-events:none;padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 14px) calc(env(safe-area-inset-left) + 14px)}
+#v-phone.full #pSide button{pointer-events:auto}
+#v-phone.full #pState,#v-phone.full #pUp,#v-phone.full #pWho{display:none}
+#v-phone.full #pMenu{background:#0007;border-color:transparent}
+#v-phone.full #pCtl{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px}
+#v-phone.full .rec{background:#000a;border-radius:20px;padding:6px 14px;color:#fff}
+#v-phone.full #pTurn{top:calc(env(safe-area-inset-top) + 66px)}
+#v-phone.full #pCtl .big{flex:none;width:auto}
+.tapme{background:#000a;border-radius:20px;padding:6px 14px;font-weight:800}
+#goRec{animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #e0233ccc}100%{box-shadow:0 0 0 26px #e0233c00}}
+@media (prefers-reduced-motion:reduce){#goRec{animation:none}}
+.round{width:132px;height:132px;border-radius:50%;border:5px solid #fff!important;padding:0;font-size:19px}
+@media (orientation:landscape){#v-phone.full #pCtl{align-items:flex-end;justify-content:center}}
 /* Nobody on set: the names take over the whole screen. */
 #pTitle{display:none}
 .nm{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;letter-spacing:.03em;font-size:28px;line-height:1}
@@ -101,15 +124,30 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 
 <!-- TV: autocue -->
 <style>
-#v-tv{min-height:100vh;display:grid;align-content:center;padding:4vh 6vw;gap:2.5vh}
-#v-tv .who{font-family:"Bebas Neue";font-size:6vw;color:var(--gold)}
-#v-tv .title{font-size:2.6vw;font-weight:800}
-#v-tv .meta{font-size:1.8vw;color:var(--mute)}
-#v-tv ol{font-size:2.4vw;margin:0;padding-left:1.2em}
-#v-tv .lines{font-size:4.2vw;font-weight:800;line-height:1.2;border-left:.6vw solid var(--red);padding-left:2vw}
-#v-tv .lines p{margin:.3em 0}
-#v-tv .bigger{font-size:1.9vw;color:var(--mute)}
-#v-tv .cdn{font-family:"Bebas Neue";font-size:40vh;text-align:center;line-height:1}
+#v-tv{height:100vh;overflow:hidden;padding:3vh 4vw}
+/* Everything is sized in em from here, and fitTV() shrinks it if a scene is too long for the screen. */
+#tvBody{height:100%;display:flex;flex-direction:column;gap:1.4em;font-size:calc(var(--k,1)*min(1vw,1.78vh))}
+#tvBody.mid{justify-content:center}
+#tvBody>*{flex:none}
+.t-h{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;line-height:.95;letter-spacing:.02em}
+.t-top{display:flex;justify-content:space-between;align-items:flex-start;gap:3em}
+.t-name{font-size:9em;color:var(--gold)}
+.t-as{font-size:2.4em;color:var(--mute);margin-top:.2em}
+.t-scene{font-size:3.4em;color:var(--mute);white-space:nowrap}
+.t-num{font-size:14em;color:var(--gold);line-height:.8}
+.t-lab{font-size:1.7em;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin-bottom:.4em}
+.t-say{background:#fff;color:#111;border-radius:1.6em;padding:2em 2.6em}
+.t-say .t-lab{color:var(--red)}
+.t-say p{font-size:5.2em;font-weight:800;line-height:1.15;margin:.12em 0}
+.t-cols{display:grid;grid-template-columns:1.5fr 1fr;gap:1.8em}
+.t-box{background:var(--card);border:1px solid var(--line);border-radius:1.4em;padding:1.6em 2em}
+.t-box p,.t-box li{font-size:2.3em;line-height:1.3;margin:.15em 0}
+.t-box ol,.t-box ul{margin:0;padding-left:2.6em}
+.t-foot{font-size:2em;color:var(--mute)}
+.filming .t-say p{font-size:6.6em}
+.filming .t-name{font-size:5em}
+.filming .t-top{min-height:11.2em}
+.filming .t-cols{font-size:.72em;opacity:.75}
 #tvStatus{position:fixed;top:12px;right:16px;font-size:16px}
 </style>
 <section id="v-tv" class="hidden"><div id="tvBody"></div><div id="tvStatus" class="mute"></div></section>
@@ -195,19 +233,22 @@ function renderPhone(){
  $("pSheet").classList.toggle("grand",!p);
  const ph=st.phase||"idle";
  let ctl="";
- if(p&&ph==="intro")ctl=`<button class="gold big" id="startScenes">▶ Ready: show my first scene</button>`;
+ if(p&&ph==="intro")ctl=`<button class="gold big" id="startScenes">I'm ready</button>`;
  else if(p&&ph==="wrap")ctl=`<button class="red big" id="endScene">🎬 End scene</button>`;
  else if(!p||st.shot==null)ctl=`<span class="mute">${p?"Pick a scene.":"Tap your name."}</span>`;
- else if(ph==="idle")ctl=`<button class="red big" id="goRec">● Record</button>`;
+ else if(ph==="idle")ctl=`<span class="tapme">Tap to record</span><button class="red round" id="goRec">● Record</button>`;
  else if(ph==="countdown")ctl=`<span class="mute">Get ready…</span>`;
- else if(ph==="recording")ctl=`<span class="rec">Recording</span><button class="big" id="stopRec">■ Stop</button>`;
+ else if(ph==="recording")ctl=`<span class="rec">Recording</span><button class="round" id="stopRec">■ Stop</button>`;
  else if(ph==="review")ctl=`<button class="gold big" id="keep">✓ Keep it</button><button class="big" id="again">↺ Go again</button>`;
  if(ph==="review"&&!blob)ctl=`<button class="big" id="again">↺ Back</button>`;
  if(ph==="recording"&&!rec)ctl=`<button class="big" id="again">↺ Reset</button>`;
  if($("pCtl").dataset.k!==ctl){$("pCtl").innerHTML=ctl;$("pCtl").dataset.k=ctl}
- const sc=st.scene;
+ const v=$("v-phone"),set0=p&&!menuOpen;
+ v.classList.toggle("brief",!!set0&&(ph==="intro"||ph==="wrap"));
+ v.classList.toggle("full",!!set0&&st.shot!=null&&["idle","countdown","recording"].includes(ph));
+ if(!shut&&$("cam").srcObject&&$("cam").paused&&!$("cam").classList.contains("hidden"))$("cam").play().catch(()=>{});
  $("pSheet").classList.toggle("hidden",!!p&&!menuOpen&&(st.shot!=null||ph==="intro"||ph==="wrap"));
- $("pState").textContent=ph==="intro"&&st.card?`Character card showing on the TV: ${st.card.character}`:ph==="wrap"?"That's a wrap! Thank you for your part.":sc?`${sc.title}${sc.place?" · "+sc.place:""}`:"";
+ put("pState",ph==="intro"?`<span class="t-h" style="font-size:44px;color:var(--gold)">Look at the TV</span><span>Meet your character, then get your costume and props ready.</span>`:ph==="wrap"?`<span class="t-h" style="font-size:44px;color:var(--gold)">That's a wrap!</span><span>Thank you for your part.</span>`:ph==="review"?"Watch it back. Happy with it?":"");
 }
 async function set(patch){try{st=await api("studio_set",patch);renderPhone()}catch(e){toast("Couldn't reach the studio: "+e.message)}}
 // Watch-back ends where the saved take will: 1s off the end. Same rule as CUT_END in the `film` function.
@@ -270,7 +311,7 @@ $("v-phone").addEventListener("click",e=>{
  const id=e.target.closest("button")?.id;
  if(id==="pMenu"){menuOpen=!menuOpen;renderPhone();return}
  if(id==="goRec")doRecord();if(id==="stopRec")stopRec();if(id==="keep")keep();
- if(id==="again"){backToCam();set({phase:"idle"})}
+ if(id==="again"){const redo=!!blob;backToCam();if(redo)doRecord();else set({phase:"idle"})}
  if(id==="startScenes")set({phase:"idle"});
  if(id==="endScene"){menuOpen=false;set({person:null,shot:null,phase:"wrap"})}
  if(id==="pOff")set({phase:"idle"});
@@ -280,36 +321,49 @@ $("v-phone").addEventListener("click",e=>{
 
 /* ---------- TV ---------- */
 async function tvTick(){try{st=await api("studio_get");renderTV()}catch(e){$("tvStatus").textContent="Offline… retrying"}}
+const tvSet=(html,cls="")=>{const e=$("tvBody");if(e.dataset.k===html+cls)return;e.dataset.k=html+cls;e.className=cls;e.innerHTML=html;fitTV()};
+function fitTV(){const e=$("tvBody");for(let k=1;k>=.4;k-=.04){e.style.setProperty("--k",k);if(e.scrollHeight<=e.clientHeight+1)break}}
+addEventListener("resize",fitTV);document.fonts?.addEventListener("loadingdone",fitTV);
+// Props can be a list or one line of text; "None" counts as no props.
+const propList=x=>(Array.isArray(x)?x:[x]).map(t=>String(t??"").trim()).filter(t=>t&&!/^(none|no props?)\.?$/i.test(t));
+const li=a=>a.map(t=>`<li>${esc(t)}</li>`).join("");
 function renderTV(){
  if(!st)return;
- $("tvStatus").textContent=st.phone?"📱 Phone connected":"📱 Waiting for the phone…";
- const p=st.cast.find(c=>c.role===st.person),sc=st.scene,ph=st.phase||"idle";
- const left=3-((Date.now()+off)-st.phase_at)/1000;
- if(ph==="countdown"&&left>0){$("tvBody").innerHTML=`<div class="cdn">${Math.ceil(left)}</div>`;return}
+ $("tvStatus").textContent=st.phone?"":"📱 Waiting for the phone…";
+ const p=st.cast.find(c=>c.role===st.person),sc=st.scene,ph=st.phase||"idle",cd=st.card;
  const shut=!p&&ph==="wrap";
- $("tvStatus").classList.toggle("hidden",shut);$("v-tv").style.background=shut?"#000":"";
- if(shut){$("tvBody").innerHTML=`<p class="meta" style="text-align:center;opacity:.5">Next up? Tap the phone to start.</p>`;return}
- if(!p){$("tvBody").innerHTML=`<h1 style="font-size:9vw">Lights, camera…</h1><p class="meta">Tap your name on the phone to begin.</p>`;return}
- const cd=st.card;
- if(ph==="intro"){$("tvBody").innerHTML=`
-  <div class="meta">Hello ${esc(p.name)}. Today, you are…</div>
-  <div class="who" style="font-size:8vw">${esc(cd?.character||p.name)}</div>
-  ${cd?.villain?'<div style="background:var(--red);color:#fff;font-family:Bebas Neue;font-size:5vw;padding:1vh 2vw;border-radius:1vw;justify-self:start">🦹 You are the villain. Keep it secret!</div>':""}
-  ${cd?.about?`<div class="title" style="font-weight:600">${esc(cd.about)}</div>`:""}
-  ${cd?.costume?`<div class="meta">Dress-up idea: ${esc(cd.costume)}</div>`:""}
-  <div class="meta">Hats, wigs and bits are on the table. Use them or don't. Make the character yours, and take your time.</div>
-  <div class="bigger">When you're ready, tap <b>Ready</b> on the phone. You have ${st.list.length} scene${st.list.length===1?"":"s"}.</div>`;return}
- if(ph==="wrap"){$("tvBody").innerHTML=`<h1 style="font-size:10vw">That's a wrap, ${esc(p.name)}! 🎬</h1><p class="title" style="font-weight:600">Thank you for your part in this. You were brilliant. Now, not a word to anyone about what you did in here.</p><p class="meta">Take the costume off, then tap <b>End scene</b> on the phone and you're free to go.</p>`;return}
- if(!sc){$("tvBody").innerHTML=`<div class="who">${esc(p.name)}</div><p class="meta">Pick a scene on the phone.</p>`;return}
- const i=st.list.findIndex(s=>s.n===sc.n);
- $("tvBody").innerHTML=`
- <div class="row" style="justify-content:space-between"><div class="who">${esc(p.name)}${cd?.character?` <span style="font-size:3vw;color:var(--mute)">as ${esc(cd.character)}</span>`:""}</div><div class="meta">${ph==="recording"?'<span class="rec" style="font-size:3vw">REC</span>':ph==="review"?"Watch it back on the phone: keep it or go again":`Scene ${i+1} of ${st.list.length}`}</div></div>
- <div class="title">${esc(sc.title)}</div>
- ${sc.place||sc.props?`<div class="meta">${sc.place?"📍 "+esc(sc.place):""}${sc.props?" · Props: "+esc(sc.props):""}</div>`:""}
- ${sc.do?.length?`<ol>${sc.do.map(d=>`<li>${esc(d)}</li>`).join("")}</ol>`:""}
- ${sc.lines?.length?`<div class="lines">${sc.lines.map(l=>`<p>${esc(typeof l==="string"?l:l.text)}</p>`).join("")}</div>`:""}
- ${sc.bigger?`<div class="bigger">Want to go bigger? ${esc(sc.bigger)}</div>`:""}`;
+ $("v-tv").style.background=shut?"#000":"";
+ if(shut){$("tvStatus").textContent="";return tvSet(`<p class="t-foot" style="text-align:center;opacity:.5">Next up? Tap the phone to start.</p>`,"mid")}
+ if(!p)return tvSet(`<div class="t-h" style="font-size:12em">Lights, camera…</div><div class="t-foot" style="font-size:3em">Tap your name on the phone to begin.</div>`,"mid");
+ if(ph==="intro"){
+  const kit=(st.kit||[]).flatMap(k=>propList(k.props).map(t=>`${t}${st.list.length>1?` (scene ${k.scene})`:""}`));
+  return tvSet(`
+  <div><div class="t-foot" style="font-size:2.8em">${esc(p.name)}, your character is</div><div class="t-h t-name">${esc(cd?.character||p.name)}</div></div>
+  ${cd?.villain?'<div class="t-h" style="background:var(--red);color:#fff;font-size:4em;padding:.25em .5em;border-radius:.3em;align-self:flex-start">🦹 You are the villain. Keep it secret!</div>':""}
+  ${cd?.about?`<div style="font-size:2.9em;font-weight:600;line-height:1.3">${esc(cd.about)}</div>`:""}
+  <div class="t-cols">
+   <div class="t-box"><div class="t-lab">How to play it</div>${cd?.prompts?.length?`<ul>${li(cd.prompts)}</ul>`:""}<p style="color:var(--mute)">These are only ideas. Take the character in any direction you like.</p></div>
+   <div class="t-box" style="border-color:var(--gold)"><div class="t-lab">Before you start, get ready</div>${kit.length?`<p><b>Props</b></p><ul>${li(kit)}</ul>`:"<p><b>Props:</b> you don't need any.</p>"}${cd?.costume?`<p><b>Dress up:</b> ${esc(cd.costume)}</p>`:""}</div>
+  </div>
+  <div class="t-foot">You have ${st.list.length} scene${st.list.length===1?"":"s"}. Got everything? Tap <b>I'm ready</b> on the phone.</div>`);
+ }
+ if(ph==="wrap")return tvSet(`<div class="t-h" style="font-size:12em">That's a wrap, ${esc(p.name)}! 🎬</div><div style="font-size:3.2em;font-weight:600;line-height:1.3">Thank you for your part in this. You were brilliant. Now, not a word to anyone about what you did in here.</div><div class="t-foot" style="font-size:2.4em">Take the costume off, then tap <b>End scene</b> on the phone and you're free to go.</div>`,"mid");
+ if(!sc)return tvSet(`<div class="t-h t-name">${esc(p.name)}</div><div class="t-foot">Pick a scene on the phone.</div>`);
+ const i=st.list.findIndex(s=>s.n===sc.n),left=3-((Date.now()+off)-st.phase_at)/1000;
+ const counting=ph==="countdown"&&left>0,filming=ph==="countdown"||ph==="recording",props=propList(sc.props);
+ const lines=(sc.lines||[]).map(l=>typeof l==="string"?l:l.text).filter(Boolean);
+ tvSet(`
+ <div class="t-top"><div><div class="t-h t-name">${esc(p.name)}</div>${cd?.character&&!filming?`<div class="t-as">as ${esc(cd.character)}</div>`:""}</div>
+  ${counting?`<div class="t-h t-num">${Math.min(3,Math.ceil(left))}</div>`:ph==="recording"?'<div class="rec" style="font-size:3.4em">REC</div>':`<div class="t-h t-scene">Scene ${i+1} of ${st.list.length}</div>`}</div>
+ <div class="t-say"><div class="t-lab">${lines.length?"Say this out loud":"No words in this one"}</div>${lines.length?lines.map(l=>`<p>“${esc(l)}”</p>`).join(""):"<p>Just act it out.</p>"}</div>
+ <div class="t-cols">
+  <div class="t-box"><div class="t-lab">What to do</div>${sc.do?.length?`<ol>${li(sc.do)}</ol>`:""}</div>
+  <div class="t-box"><div class="t-lab">You need</div><p>${props.length?props.map(esc).join("<br>"):"No props"}</p>${sc.place?`<div class="t-lab" style="margin-top:.8em">Where</div><p>${esc(sc.place)}</p>`:""}</div>
+ </div>
+ ${filming?"":`${sc.bigger?`<div class="t-foot"><b>Want to go bigger?</b> ${esc(sc.bigger)}</div>`:""}<div class="t-foot">${ph==="review"?"Watch it back on the phone, then <b>keep it</b> or <b>go again</b>.":"When you're ready, tap <b>Record</b> on the phone. You'll get 3, 2, 1, then go."}</div>`}`,filming?"filming":"");
 }
+// The studio is polled, so tick the countdown locally to keep 3, 2, 1 even.
+setInterval(()=>{if(st?.phase==="countdown"&&!$("v-tv").classList.contains("hidden"))renderTV()},100);
 
 /* ---------- EDIT ---------- */
 let takes=[],cast=[],ed=null;
