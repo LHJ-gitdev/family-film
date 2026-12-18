@@ -241,6 +241,43 @@ const setMode=m=>{hp.set("m",m);hp.set("c",code);location.hash=hp.toString();boo
 /* ---------- PHONE ---------- */
 let menuOpen=false,st=null,stream=null,rec=null,chunks=[],recStart=0,blob=null,mime="",busy=false,queue=[],autoStop=0;
 const MAXS=60,BPS=6e6; // 60s at 6 Mbps stays under the 50 MB storage limit
+// The phone can lose its microphone (a call, or another app using it) and Safari then films with no sound and no warning.
+// So: check the mic before every take, and check the finished take really has sound in it.
+let micBad=false;
+const micLive=()=>{const t=stream?.getAudioTracks()[0];return !!t&&t.readyState==="live"&&!t.muted};
+async function micReady(){
+ if(!micBad&&micLive())return true;
+ stream?.getTracks().forEach(t=>t.stop());stream=null;await startCam();
+ for(let i=0;i<20&&stream&&!micLive();i++)await new Promise(r=>setTimeout(r,100));
+ if(micLive()){micBad=false;return true}
+ return false;
+}
+// How many sound samples an MP4 holds. 0 means a silent film; null means we can't tell.
+function mp4Sound(buf){
+ const d=new DataView(buf),u8=new Uint8Array(buf),name=o=>String.fromCharCode(...u8.subarray(o,o+4));
+ const kids=(a,b)=>{const out=[];while(a+8<=b){let n=d.getUint32(a),h=8;if(n===1){n=Number(d.getBigUint64(a+8));h=16}else if(n===0)n=b-a;if(n<h)break;out.push({t:name(a+4),a:a+h,b:Math.min(b,a+n)});a+=n}return out};
+ const find=(x,...path)=>path.reduce((y,t)=>y&&kids(y.a,y.b).find(k=>k.t===t),x);
+ const top=kids(0,buf.byteLength),moov=top.find(x=>x.t==="moov");if(!moov)return null;
+ const ids=new Set();let n=0;
+ for(const k of kids(moov.a,moov.b).filter(x=>x.t==="trak")){
+  const h=find(k,"mdia","hdlr"),th=find(k,"tkhd");if(!h||!th||name(h.a+8)!=="soun")continue;
+  ids.add(d.getUint32(th.a+(u8[th.a]===1?20:12)));const z=find(k,"mdia","minf","stbl","stsz");if(z)n+=d.getUint32(z.a+8);
+ }
+ for(const m of top.filter(x=>x.t==="moof"))for(const f of kids(m.a,m.b).filter(x=>x.t==="traf")){
+  const k=kids(f.a,f.b),h=k.find(x=>x.t==="tfhd");if(!h||!ids.has(d.getUint32(h.a+4)))continue;
+  for(const t of k.filter(x=>x.t==="trun"))n+=d.getUint32(t.a+4);
+ }
+ return n;
+}
+async function hasSound(b){
+ try{
+  const buf=await b.arrayBuffer();
+  if(/mp4/.test(b.type)&&mp4Sound(buf)===0)return false;
+  const a=await new OfflineAudioContext(1,1,48000).decodeAudioData(buf);let top=0;
+  for(let c=0;c<a.numberOfChannels;c++){const x=a.getChannelData(c);for(let i=0;i<x.length;i+=7)top=Math.max(top,Math.abs(x[i]))}
+  return top>1e-4;
+ }catch(e){return true} // can't tell, so don't cry wolf
+}
 async function startCam(){
  // One channel, so the sound is not stuck on the left. Volume was fine as it was, so no auto gain.
  try{
@@ -276,6 +313,7 @@ function renderPhone(){
  else if(ph==="idle")ctl=`<span class="tapme">📺 Read the TV</span><button class="red round" id="goRec">● Record</button>`;
  else if(ph==="countdown")ctl=`<span></span>`;
  else if(ph==="recording")ctl=`<button class="round" id="stopRec">■ Stop</button>`;
+ else if(ph==="review"&&blob?.mute)ctl=`<span class="tapme">🔇 No sound on that one</span><button class="gold big" id="again">↺ Go again</button><button id="keep">Keep it silent</button>`;
  else if(ph==="review")ctl=`<button class="gold big" id="keep">✓ Keep it</button><button class="big" id="again">↺ Go again</button>`;
  if(ph==="review"&&!blob)ctl=`<button class="big" id="again">↺ Back</button>`;
  if(ph==="recording"&&!rec)ctl=`<button class="big" id="again">↺ Reset</button>`;
@@ -300,8 +338,9 @@ $("rev").addEventListener("play",()=>{
 });
 $("rev").addEventListener("seeking",()=>{const v=$("rev");if(v.currentTime>revEnd()+.05)v.currentTime=revEnd()});
 async function doRecord(){
- if(!stream){toast("No camera yet");return}
+ if(busy)return;if(!stream&&!micBad){toast("No camera yet");return}
  mime=pickMime();busy=true;
+ if(!await micReady()){busy=false;micBad=true;toast("🔇 The microphone isn't working. End any call and close other apps using it, then tap Record again.",15000);await set({phase:"idle"});return}
  await set({phase:"countdown"});
  const cd=$("cd");cd.classList.remove("hidden");
  for(const n of[3,2,1]){cd.textContent=n;await new Promise(r=>setTimeout(r,1000))}
@@ -309,7 +348,10 @@ async function doRecord(){
  chunks=[];blob=null;
  rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:BPS}:{videoBitsPerSecond:BPS});
  rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
- rec.onstop=()=>{blob=new Blob(chunks,{type:rec.mimeType||mime||"video/mp4"});blob.dur=(Date.now()-recStart)/1000;rec=null;const v=$("rev");v.src=URL.createObjectURL(blob);v.classList.remove("hidden");$("cam").classList.add("hidden");v.play().catch(()=>{});set({phase:"review"})};
+ const wordy=!!st.scene?.lines?.length;
+ rec.onstop=async()=>{const b=new Blob(chunks,{type:rec.mimeType||mime||"video/mp4"});b.dur=(Date.now()-recStart)/1000;rec=null;
+  if(!await hasSound(b)){micBad=true;b.mute=wordy}
+  blob=b;const v=$("rev");v.src=URL.createObjectURL(blob);v.classList.remove("hidden");$("cam").classList.add("hidden");v.play().catch(()=>{});set({phase:"review"})};
  recStart=Date.now();rec.start(1000);
  autoStop=setTimeout(()=>{if(rec){toast("Max length reached");rec.stop()}},MAXS*1000);
  set({phase:"recording"});
