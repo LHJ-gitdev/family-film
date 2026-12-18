@@ -373,7 +373,7 @@ function renderTV(){
   ${cd?.villain?'<div class="t-h" style="background:var(--red);color:#fff;font-size:4em;padding:.25em .5em;border-radius:.3em;align-self:flex-start">🦹 You are the villain. Keep it secret!</div>':""}
   <div class="t-cols" style="grid-template-columns:1fr 1fr">
    <div class="t-box"><div class="t-lab">📖 Your story</div><p style="font-size:2.9em;font-weight:600">${esc(cd?.about||"")}</p></div>
-   <div class="t-box"><div class="t-lab">🎭 Ideas for playing them</div>${cd?.prompts?.length?`<ul>${li(cd.prompts)}</ul>`:""}<p style="color:var(--mute)">Or do it your own way. They're yours now.</p></div>
+   <div class="t-box"><div class="t-lab">🎭 Ideas for playing them</div>${cd?.prompts?.length?`<ul>${li(cd.prompts)}</ul>`:""}<p style="color:var(--mute)">Or play it your own way.</p></div>
   </div>
   <div class="t-next" style="margin-top:auto">Know who you are? Tap Next on the phone.</div>`);
  if(ph==="kit"){
