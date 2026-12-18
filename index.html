@@ -40,9 +40,25 @@ input[type=range]{width:100%;min-height:40px}
 
 <!-- Phone: camera + controls -->
 <style>
-#v-phone{padding:10px}
-#cam{width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;object-fit:cover;transform:scaleX(-1)}
-#rev{width:100%;aspect-ratio:16/9;background:#000;border-radius:14px}
+/* One fixed view: nothing scrolls. The video shows the whole recorded frame, uncropped. */
+body.phone{position:fixed;inset:0;overflow:hidden;padding:0}
+body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
+#v-phone{position:fixed;inset:0;display:flex;flex-direction:column;gap:10px;overflow:hidden;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 8px)}
+#pStage{position:relative;flex:1;min-height:0;background:#000;border-radius:14px;overflow:hidden}
+#cam,#rev{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#cam{transform:scaleX(-1)}
+#pTurn{position:absolute;left:8px;right:8px;top:8px;background:var(--gold);color:#1b1300;font-weight:800;border-radius:10px;padding:8px 12px;text-align:center}
+#pSheet{position:absolute;inset:0;background:var(--bg);overflow:auto;padding:12px}
+#pSide{flex:none;display:flex;flex-direction:column;gap:8px}
+#pState{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.45em}
+#pCtl{min-height:72px}
+@media (orientation:landscape){
+ #v-phone{flex-direction:row}
+ #pSide{width:150px}
+ #pState{white-space:normal;font-size:15px}
+ #pCtl{flex:1;flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:flex-end}
+ #pCtl .big{flex:0 1 110px;font-size:20px;padding:8px}
+}
 #cd{position:fixed;inset:0;display:grid;place-items:center;font-family:"Bebas Neue";font-size:40vmin;background:#000a;z-index:8}
 .rec{display:inline-flex;align-items:center;gap:8px;font-weight:800;color:var(--red)}
 .rec::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--red);animation:b 1s infinite}
@@ -50,13 +66,13 @@ input[type=range]{width:100%;min-height:40px}
 .big{font-size:22px;min-height:72px;flex:1}
 </style>
 <section id="v-phone" class="hidden">
-<div class="row" style="justify-content:space-between;margin-bottom:8px"><strong id="pWho">Pick who's on set</strong><span class="row" style="gap:6px"><span id="pUp" class="mute" style="font-size:14px"></span><button id="pMenu" aria-label="Menu" style="min-height:36px;padding:2px 10px;font-weight:400;opacity:.6">☰</button></span></div>
-<div style="position:relative"><video id="cam" playsinline autoplay muted></video><video id="rev" class="hidden" playsinline controls></video></div>
-<div id="pState" style="margin:10px 0;font-weight:600"></div>
-<div id="pPeople" class="grid"></div>
-<div id="pScenes" class="row" style="margin-top:10px"></div>
-<div id="pCtl" class="row" style="margin-top:12px"></div>
-<p class="mute" style="font-size:14px">Keep this screen on. Only kept takes are saved; they upload in the background.</p>
+<div id="pStage"><video id="cam" playsinline autoplay muted></video><video id="rev" class="hidden" playsinline controls></video>
+<div id="pTurn" class="hidden">Turn the phone sideways for a widescreen film</div>
+<div id="pSheet"><div id="pPeople" class="grid"></div><div id="pScenes" class="row" style="margin-top:12px"></div><p class="mute" style="font-size:14px">Keep this screen on. Only kept takes are saved; they upload in the background.</p></div></div>
+<div id="pSide"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><strong id="pWho">Pick who's on set</strong><button id="pMenu" aria-label="Menu" style="min-height:44px;padding:2px 12px;font-weight:400;opacity:.6">☰</button></div>
+<span id="pUp" class="mute" style="font-size:14px"></span>
+<div id="pState"></div>
+<div id="pCtl" class="row"></div></div>
 </section>
 <div id="cd" class="hidden"></div>
 
@@ -123,7 +139,7 @@ async function api(action,body={}){
  if(j.now)off=j.now-Date.now();
  return j;
 }
-const show=v=>["start","phone","tv","edit","me"].forEach(x=>$("v-"+x).classList.toggle("hidden",x!==v));
+const show=v=>{document.body.classList.toggle("phone",v==="phone");["start","phone","tv","edit","me"].forEach(x=>$("v-"+x).classList.toggle("hidden",x!==v))};
 const setMode=m=>{hp.set("m",m);hp.set("c",code);location.hash=hp.toString();boot()};
 
 /* ---------- PHONE ---------- */
@@ -135,6 +151,9 @@ async function startCam(){
   $("cam").srcObject=stream;
  }catch(e){$("pState").textContent="Camera blocked: "+e.message+". Allow camera and microphone, then reload."}
 }
+// The preview shows the real camera frame, so an upright frame means an upright film.
+const checkTurn=()=>{const v=$("cam");$("pTurn").classList.toggle("hidden",!(v.videoHeight>v.videoWidth))};
+["loadedmetadata","resize"].forEach(n=>$("cam").addEventListener(n,checkTurn));
 function pickMime(){for(const t of["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9,opus","video/webm"])if(window.MediaRecorder&&MediaRecorder.isTypeSupported(t))return t;return ""}
 function put(id,html){const e=$(id);if(e.dataset.k!==html){e.innerHTML=html;e.dataset.k=html}}
 async function phoneTick(){try{st=await api("studio_get",{device:"phone"});renderPhone()}catch(e){$("pUp").textContent="Offline… retrying"}}
@@ -143,7 +162,6 @@ function renderPhone(){
  $("pUp").textContent=queue.length?`Uploading ${queue.length}…`:"✓ All saved";
  const p=st.cast.find(c=>c.role===st.person);
  $("pWho").textContent=p?`On set: ${p.name}`:"Pick who's on set";
- $("pPeople").classList.toggle("hidden",!!p&&!menuOpen);
  put("pPeople",st.cast.map(c=>`<button data-person="${esc(c.role)}" ${busy?"disabled":""} style="${c.role===st.person?"border-color:var(--gold)":""}">${esc(c.name)}<br><span class="mute" style="font-weight:400;font-size:14px">${c.done}/${c.total} done</span></button>`).join(""));
  put("pScenes",st.list.map((s,i)=>`<button data-shot="${s.n}" ${busy?"disabled":""} style="${s.n===st.shot?"border-color:var(--gold)":""}">Scene ${i+1} ${s.done?'<span class="tick">✓</span>':""}</button>`).join(""));
  const ph=st.phase||"idle";
@@ -159,7 +177,7 @@ function renderPhone(){
  if(ph==="recording"&&!rec)ctl=`<button class="big" id="again">↺ Reset</button>`;
  if($("pCtl").dataset.k!==ctl){$("pCtl").innerHTML=ctl;$("pCtl").dataset.k=ctl}
  const sc=st.scene;
- $("pScenes").classList.toggle("hidden",ph==="intro"||ph==="wrap");
+ $("pSheet").classList.toggle("hidden",!!p&&!menuOpen&&(st.shot!=null||ph==="intro"||ph==="wrap"));
  $("pState").textContent=ph==="intro"&&st.card?`Character card showing on the TV: ${st.card.character}`:ph==="wrap"?"All their scenes are done.":sc?`${sc.title}${sc.place?" · "+sc.place:""}`:"";
 }
 async function set(patch){try{st=await api("studio_set",patch);renderPhone()}catch(e){toast("Couldn't reach the studio: "+e.message)}}
@@ -206,7 +224,7 @@ async function pump(){
 addEventListener("beforeunload",e=>{if(queue.length){e.preventDefault();e.returnValue=""}});
 $("v-phone").addEventListener("click",e=>{
  const p=e.target.closest("[data-person]");if(p){menuOpen=false;const role=p.dataset.person;set({person:role,shot:null,phase:"intro"}).then(()=>{const f=st.list.find(s=>!s.done)||st.list[0];if(f)set({shot:f.n})});return}
- const s=e.target.closest("[data-shot]");if(s){set({shot:+s.dataset.shot,phase:"idle"});return}
+ const s=e.target.closest("[data-shot]");if(s){menuOpen=false;set({shot:+s.dataset.shot,phase:"idle"});return}
  const id=e.target.closest("button")?.id;
  if(id==="pMenu"){menuOpen=!menuOpen;renderPhone();return}
  if(id==="goRec")doRecord();if(id==="stopRec")stopRec();if(id==="keep")keep();
