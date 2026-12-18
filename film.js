@@ -112,14 +112,17 @@ function measure(buf, from, to) {
   return { l: both ? g / 2 : l >= r ? g : 0, r: both ? g / 2 : l >= r ? 0 : g, oneSided: sides.length > 1 && !both, level: best, gain: g };
 }
 
-const TYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d0028,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm"];
+const TYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d0028,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"];
 async function grab(url) { const r = await fetch(url); if (!r.ok) throw new Error("couldn't fetch a clip (" + r.status + ")"); return r.blob(); }
 const fonts = () => Promise.all([document.fonts.load("100px 'Bebas Neue'"), document.fonts.load("600 50px Figtree")]).catch(() => {});
 
-async function make(plan, say, cancelled = () => false) {
+// ctx must be created in the click itself: Safari refuses to start sound any later.
+async function make(plan, say, cancelled = () => false, ctx = new AudioContext()) {
   const type = TYPES.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
   if (!type) throw new Error("this browser can't make video. Use an up-to-date Chrome on the MacBook");
-  const ctx = new AudioContext(); await ctx.resume(); await fonts();
+  await Promise.race([ctx.resume(), wait(4000)]);
+  if (ctx.state !== "running") throw new Error("the browser wouldn't start the sound. Press Try again, or use Chrome");
+  await Promise.race([fonts(), wait(5000)]);
   const stop = () => { if (cancelled()) throw new Error("stopped"); };
   const steps = plan.steps.map(s => ({ ...s })), report = [];
   let lock = null, rec = null, tick = null;
@@ -138,12 +141,14 @@ async function make(plan, say, cancelled = () => false) {
 
     // Load a clip and park it on its first frame, ready to go without a gap.
     const prep = async s => {
-      if (s.kind !== "clip" || s.v) return; const v = document.createElement("video"); s.v = v; v.playsInline = true; v.preload = "auto"; v.src = URL.createObjectURL(s.blob);
-      await new Promise((r, x) => { v.onloadeddata = r; v.onerror = () => x(new Error(`${s.name}'s clip won't open`)); });
+      if (s.kind !== "clip" || s.v) return; const v = document.createElement("video"); s.v = v; v.playsInline = true; v.muted = !!s.audio; v.preload = "auto"; v.style.cssText = "position:fixed;left:0;top:0;width:4px;height:4px;opacity:.01;pointer-events:none;z-index:19"; document.body.append(v); v.src = URL.createObjectURL(s.blob);
+      await new Promise((r, x) => { v.onloadeddata = r; v.onerror = () => x(new Error(`${s.name}'s clip won't open`)); setTimeout(() => x(new Error(`${s.name}'s clip took too long to open`)), 30000); v.load(); });
       const real = isFinite(v.duration) && v.duration > 0 ? v.duration : s.duration; s.in = s.trim_in || 0; s.outAt = Math.min(s.trim_out ?? real, real); s.len = Math.max(.3, s.outAt - s.in);
       v.currentTime = s.in + .001; await Promise.race([new Promise(r => v.onseeked = r), wait(2000)]);
       const m = s.audio ? measure(s.audio, s.in, s.outAt) : { l: 1, r: 0 }; report.push({ shot: s.shot, name: s.name, ...m });
-      const src = ctx.createMediaElementSource(v), split = ctx.createChannelSplitter(2), l = ctx.createGain(), r = ctx.createGain(); s.vol = ctx.createGain(); s.vol.channelCount = 1; s.vol.channelCountMode = "explicit";
+      // Picture and sound play separately: the silent video needs no permission, and its own sound is started to match it.
+      const src = s.audio ? ctx.createBufferSource() : ctx.createMediaElementSource(v), split = ctx.createChannelSplitter(2), l = ctx.createGain(), r = ctx.createGain(); s.vol = ctx.createGain(); s.vol.channelCount = 1; s.vol.channelCountMode = "explicit";
+      if (s.audio) { src.buffer = s.audio; s.src = src; }
       l.gain.value = m.l; r.gain.value = m.r; s.vol.gain.value = 0;
       if (s.audio?.numberOfChannels === 1) src.connect(l); else { src.connect(split); split.connect(l, 0); split.connect(r, 1); r.connect(s.vol); }
       l.connect(s.vol); s.vol.connect(limit);
@@ -180,7 +185,7 @@ async function make(plan, say, cancelled = () => false) {
     let done = 0;
     for (let i = 0; i < steps.length; i++) {
       const s = steps[i], next = steps.slice(i + 1).find(x => x.kind === "clip"); await prep(s);
-      if (s.kind === "clip") { s.first = !met.has(s.person); met.add(s.person); s.v.play().catch(() => {}); s.vol.gain.setTargetAtTime(1, ctx.currentTime, .05); }
+      if (s.kind === "clip") { s.first = !met.has(s.person); met.add(s.person); await Promise.race([s.v.play(), wait(5000).then(() => { throw new Error(`${s.name}'s clip wouldn't play`); })]); if (s.src) s.src.start(ctx.currentTime, s.v.currentTime); s.vol.gain.setTargetAtTime(1, ctx.currentTime, .05); }
       else if (s.audio) { const n = ctx.createBufferSource(), g = ctx.createGain(), m = measure(s.audio, 0, s.audio.duration); n.buffer = s.audio; g.gain.value = m.gain || 1; n.connect(g).connect(limit); n.start(ctx.currentTime + .7); }
       t0 = performance.now(); cur = s; if (next) prep(next).catch(() => { next.v = null; });
       const began = performance.now(); let fading = false;
@@ -190,12 +195,12 @@ async function make(plan, say, cancelled = () => false) {
         say("Making your film", Math.min(1, (done + Math.min(t, s.len)) / total), total - done - t);
         if (t >= s.len - .02 || s.v?.ended || performance.now() - began > (s.len + 8) * 1000) break; await wait(25);
       }
-      done += s.len; if (s.v) { s.v.pause(); const u = s.v.src; s.v = { currentTime: s.in + s.len, videoWidth: 0 }; URL.revokeObjectURL(u); s.blob = null; }
+      done += s.len; if (s.v) { s.v.pause(); s.v.remove(); try { s.src?.stop(); } catch {} const u = s.v.src; s.v = { currentTime: s.in + s.len, videoWidth: 0 }; URL.revokeObjectURL(u); s.blob = null; }
     }
     cur = null; await wait(400); rec.stop(); await ended;
     return { blob: new Blob(parts, { type: type.split(";")[0] }), ext: type.includes("mp4") ? "mp4" : "webm", report, seconds: total };
   } finally {
-    tick?.terminate(); if (rec && rec.state !== "inactive") rec.stop(); steps.forEach(s => s.v?.pause?.()); lock?.release?.().catch(() => {}); ctx.close().catch(() => {});
+    tick?.terminate(); if (rec && rec.state !== "inactive") rec.stop(); steps.forEach(s => { s.v?.pause?.(); s.v?.remove?.(); }); lock?.release?.().catch(() => {}); ctx.close().catch(() => {});
   }
 }
 

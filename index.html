@@ -208,7 +208,7 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 <section id="v-me" class="wrap hidden"><div id="meBody"></div></section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
-<script src="film.js?v=1"></script>
+<script src="film.js?v=2"></script>
 <script>
 {
 const API="https://orzkuehtrtmqcmrjgmag.supabase.co/functions/v1/film";
@@ -464,13 +464,14 @@ let mkStop=false,mkOn=false,made=null;
 const mins=x=>x>90?`about ${Math.round(x/60)} minutes left`:x>8?`about ${Math.ceil(x/10)*10} seconds left`:"nearly there";
 async function voice(){for(let i=0;i<30;i++){const r=await fetch(API.replace(/film$/,"narrate"),{method:"POST",headers:{"content-type":"application/json",apikey:KEY},body:JSON.stringify({code,action:"make"})});const j=await r.json().catch(()=>({error:"bad reply"}));if(!r.ok)throw new Error(j.error);if(!j.left)return;if(mkStop)throw new Error("stopped")}}
 async function makeFilm(noVoice){
- if(mkOn)return;mkOn=true;mkStop=false;$("mk").classList.remove("hidden");
+ if(mkOn)return;mkOn=true;const ctx=new AudioContext();ctx.resume();
+ mkStop=false;$("mk").classList.remove("hidden");
  const halt='<button id="mkHalt">Stop</button>';
  try{
   mk("Curtains closed","Waking up the narrator…",halt,0);
   if(noVoice!==true){try{await voice()}catch(e){if(mkStop)throw e;mk("The narrator's gone quiet",`He couldn't record his lines (${e.message}). You can try again, or make the film with silent picture cards.`,'<button class="gold" id="mkGo">Try again</button><button id="mkMute">Make it without him</button><button id="mkX">Close</button>');return}}
   const plan=await api("film_plan");
-  let last=0;const r=await FilmKit.make(plan,(t,k,left)=>{const n=Date.now();if(n-last<250)return;last=n;mk("No peeking!",left==null?t+"…":`${t}: ${mins(left)}. Keep this tab in front.`,halt,k)},()=>mkStop);
+  let last=0;const r=await FilmKit.make(plan,(t,k,left)=>{const n=Date.now();if(n-last<250)return;last=n;mk("No peeking!",left==null?t+"…":`${t}: ${mins(left)}. Keep this tab in front.`,halt,k)},()=>mkStop,ctx);
   made=r;const miss=plan.missing.length?` ${plan.missing.length} scene${plan.missing.length>1?"s were":" was"} missing and left out.`:"",hush=r.report.filter(x=>x.silent).length;
   mk("Your film is ready",`${(r.blob.size/1e6).toFixed(0)} MB, ${Math.floor(r.seconds/60)}m ${Math.round(r.seconds%60)}s.${miss}${hush?` ${hush} scene${hush>1?"s have":" has"} no sound at all.`:""}${r.ext==="webm"?" This browser could only make a WebM file, which iMovie won't open. Use Chrome for an MP4.":""} Download it before closing this page.`,'<button class="gold big" id="mkDl">⬇ Download the film</button><button class="big" id="mkPlay">▶ Watch it now</button><button id="mkX">Close</button>');
  }catch(e){if(mkStop)$("mk").classList.add("hidden");else mk("That didn't work",`The film stopped: ${e.message}. Your scenes are all still safe.`,'<button class="gold" id="mkGo">Try again</button><button id="mkX">Close</button>')}
