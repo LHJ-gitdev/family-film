@@ -5,96 +5,113 @@ const W = 1920, H = 1080, FPS = 30;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const TAU = Math.PI * 2;
 
-/* ---------- Pictures for the cards (all drawn here, no image files) ---------- */
-const ell = (c, x, y, rx, ry, f, rot = 0) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, TAU); c.fill(); };
-const grad = (c, a, b) => { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, W, H); };
-function rays(c, t, a, b, y = 760) {
-  c.fillStyle = a; c.fillRect(0, 0, W, H); c.fillStyle = b;
-  for (let i = 0; i < 14; i++) { const x = i / 14 * TAU + t * .04; c.beginPath(); c.moveTo(W / 2, y); c.arc(W / 2, y, 1700, x, x + TAU / 28); c.fill(); }
-}
-function snow(c, t) {
-  c.fillStyle = "#fff";
-  for (let i = 0; i < 130; i++) {
-    const s = 1 + (i % 4), y = (i * 97 + t * (28 + s * 18)) % (H + 20), x = (i * 211 + Math.sin(t * .7 + i) * 26) % W;
-    c.globalAlpha = .35 + s * .14; c.beginPath(); c.arc(x, y, s * 1.5, 0, TAU); c.fill();
+/* ---------- The look: candlelight, snow, fog and film grain. All drawn here, no image files. ---------- */
+const SERIF = "'IM Fell English SC',Georgia,serif", ITAL = "'IM Fell English',Georgia,serif";
+const layer = (w = W, h = H) => { const v = document.createElement("canvas"); v.width = w; v.height = h; return v; };
+const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const memo = {}, once = (k, f) => memo[k] || (memo[k] = f());
+const glow = rgb => once("g" + rgb, () => { const v = layer(256, 256), c = v.getContext("2d"), g = c.createRadialGradient(128, 128, 0, 128, 128, 128); for (const [o, a] of [[0, 1], [.15, .72], [.35, .34], [.6, .1], [1, 0]]) g.addColorStop(o, `rgba(${rgb},${a})`); c.fillStyle = g; c.fillRect(0, 0, 256, 256); return v; });
+const dab = (c, rgb, x, y, r, a = 1, ry = r) => { c.globalAlpha = Math.max(0, Math.min(1, a)); c.drawImage(glow(rgb), x - r, y - ry, r * 2, ry * 2); c.globalAlpha = 1; };
+const lit = (c, f) => { c.save(); c.globalCompositeOperation = "lighter"; f(); c.restore(); };
+const grad = (c, ...stops) => { const g = c.createLinearGradient(0, 0, 0, H); stops.forEach((x, i) => g.addColorStop(i / (stops.length - 1), x)); c.fillStyle = g; c.fillRect(0, 0, W, H); };
+// A line of pines, jagged and uneven, as a silhouette.
+const pines = (key, seed, col, base, big, gap) => once("p" + key, () => {
+  const v = layer(W + 300, H), c = v.getContext("2d"), r = rnd(seed); c.fillStyle = col; c.beginPath(); c.moveTo(0, H);
+  for (let x = 0; x <= W + 300; x += 30) c.lineTo(x, base + Math.sin(x * .004 + seed) * 34 + r() * 8); c.lineTo(W + 300, H); c.fill();
+  for (let x = -40; x < W + 340; x += gap * (.5 + r())) {
+    const h = big * (.5 + r() * .8), y = base + Math.sin(x * .004 + seed) * 34 + 20, n = Math.round(h / 11); c.beginPath(); c.moveTo(x, y - h);
+    for (let i = 1; i <= n; i++) { const w = h * .2 * (i / n) * (.7 + r() * .5); c.lineTo(x + w, y - h + h * i / n); c.lineTo(x + w * .45, y - h + h * (i - .25) / n); }
+    for (let i = n; i >= 1; i--) { const w = h * .2 * (i / n) * (.7 + r() * .5); c.lineTo(x - w * .45, y - h + h * (i - .25) / n); c.lineTo(x - w, y - h + h * i / n); }
+    c.closePath(); c.fill();
   }
-  c.globalAlpha = 1;
-}
-function house(c, t) {
-  grad(c, "#0d1a3c", "#3d3f77");
-  for (let i = 0; i < 60; i++) { c.globalAlpha = .4 + .4 * Math.sin(t * 1.5 + i); ell(c, (i * 331) % W, (i * 137) % 560, 2, 2, "#fff"); }
-  c.globalAlpha = 1; ell(c, 1640, 520, 84, 84, "#fff3cf"); ell(c, 1606, 500, 80, 80, "#23305e");
-  ell(c, 400, 1130, 900, 260, "#c9d6ee"); ell(c, 1500, 1150, 950, 290, "#e6edf9");
-  const bx = 610, by = 620;
-  c.fillStyle = "#5b2333"; c.fillRect(bx, by, 700, 330);
-  c.fillStyle = "#3d1726"; c.fillRect(bx + 520, by - 190, 70, 130);
-  for (let i = 0; i < 4; i++) { const k = (t * .35 + i / 4) % 1; c.globalAlpha = .35 * (1 - k); ell(c, bx + 555 + Math.sin(t + i) * 14, by - 205 - k * 170, 20 + k * 34, 16 + k * 26, "#fff"); }
-  c.globalAlpha = 1; c.fillStyle = "#f3f6fc"; c.beginPath(); c.moveTo(bx - 60, by + 10); c.lineTo(bx + 350, by - 190); c.lineTo(bx + 760, by + 10); c.closePath(); c.fill();
-  const glow = .85 + .15 * Math.sin(t * 5) * Math.sin(t * 3.1);
-  for (const [x, y] of [[70, 60], [240, 60], [410, 60], [570, 60], [70, 190], [570, 190], [240, 190]]) {
-    c.globalAlpha = glow; c.fillStyle = "#ffc95a"; c.fillRect(bx + x, by + y, 76, 86); c.globalAlpha = 1;
-    c.fillStyle = "#5b2333"; c.fillRect(bx + x + 35, by + y, 6, 86); c.fillRect(bx + x, by + y + 40, 76, 6);
+  return v;
+});
+const fog = (c, rgb, y, t, a) => { for (let i = 0; i < 7; i++) dab(c, rgb, ((i * 377 + t * (9 + i * 2)) % (W + 1000)) - 500, y + Math.sin(i * 2.1 + t * .1) * 30, 560, a, 120); };
+function snow(c, t, wind = 14, n = 190) {
+  const r = rnd(77);
+  for (let i = 0; i < n; i++) {
+    const d = r(), s = 2 + d * d * d * 26, x = (((r() * W + t * wind * (1 + d * 3) + Math.sin(t * .6 + i) * 22) % (W + 80)) + W + 80) % (W + 80) - 40, y = (r() * H + t * (26 + d * 110)) % (H + 80) - 40;
+    dab(c, "235,242,255", x, y, s * 1.6, s > 14 ? .16 : .75);
   }
-  c.fillStyle = "#1f5b46"; c.fillRect(bx + 405, by + 180, 92, 150); ell(c, bx + 451, by + 225, 24, 24, "#2f8a63"); ell(c, bx + 451, by + 225, 12, 12, "#1f5b46"); ell(c, bx + 451, by + 248, 7, 7, "#e0233c");
-  ell(c, 960, 985, 560, 60, "#f4f7fd"); snow(c, t);
 }
-function plate(c, y = 860) { ell(c, 960, y + 26, 400, 70, "#0003"); ell(c, 960, y, 390, 84, "#f7f2e6"); ell(c, 960, y - 6, 290, 56, "#e4dac4"); }
-function potato(c, t, y = 770, steam = true) {
-  c.save(); c.translate(960, y); c.rotate(Math.sin(t * 1.2) * .03);
-  ell(c, 0, 0, 190, 112, "#b96a1c", -.1); ell(c, -6, -10, 178, 98, "#e09a35", -.1); ell(c, -40, -42, 96, 40, "#f6c767", -.25);
-  for (const [x, y2] of [[70, 20], [-90, 30], [20, 52], [112, -20]]) ell(c, x, y2, 11, 7, "#a65a16", .4);
-  c.restore(); if (!steam) return;
-  c.strokeStyle = "#ffffffaa"; c.lineWidth = 12; c.lineCap = "round";
-  for (let i = -1; i <= 1; i++) { c.beginPath(); for (let k = 0; k <= 20; k++) { const yy = y - 130 - k * 7, xx = 960 + i * 90 + Math.sin(k * .5 + t * 3 + i) * 14; k ? c.lineTo(xx, yy) : c.moveTo(xx, yy); } c.stroke(); }
+function wood(c, t, sky, tints, wind) {
+  grad(c, ...sky); const r = rnd(5); for (let i = 0; i < 120; i++) dab(c, "255,255,255", r() * W, r() * 520, 1.5 + r() * 3, .25 + .35 * Math.abs(Math.sin(t * .7 + i)));
+  const p = t * 5;
+  c.drawImage(pines("a" + tints[0], 11, tints[0], 720, 190, 34), -p * .3, 0); fog(c, tints[3], 740, t, .2);
+  c.drawImage(pines("b" + tints[1], 23, tints[1], 830, 330, 62), -p * .6, 0); fog(c, tints[3], 880, t + 40, .16);
+  c.drawImage(pines("c" + tints[2], 37, tints[2], 1010, 640, 250), -p, 0);
 }
-function spot(c) { const g = c.createRadialGradient(960, 800, 60, 960, 800, 620); g.addColorStop(0, "#ffe6a5"); g.addColorStop(.55, "#8a6a3d55"); g.addColorStop(1, "#0000"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
 const ART = {
-  house,
-  potato(c, t) { rays(c, t, "#c8431f", "#e0672a"); plate(c); potato(c, t); },
-  sneak(c, t) {
-    grad(c, "#0d1330", "#23204d"); spot(c); plate(c); potato(c, t);
-    [[250, 600], [520, 480], [1400, 480], [1670, 610]].forEach(([x, y], i) => {
-      const shut = (t + i * 1.3) % 3.4 < .16, look = Math.sin(t * .9 + i) * 8 + (x < 960 ? 10 : -10);
-      for (const d of [-42, 42]) { ell(c, x + d, y, 32, shut ? 4 : 38, "#fff"); if (!shut) ell(c, x + d + look, y + 8, 14, 18, "#111"); }
+  house(c, t) { // a lit house, far off in the snow
+    wood(c, t, ["#050b1c", "#0f2340", "#3b5570"], ["#27405a", "#12253a", "#040a14", "150,180,210"], 14);
+    lit(c, () => { dab(c, "190,210,240", 1500, 210, 420, .34); dab(c, "255,250,235", 1500, 210, 74, 1); dab(c, "255,250,235", 1500, 210, 60, 1); });
+    const hill = c.createLinearGradient(0, 780, 0, H); hill.addColorStop(0, "#4a6684"); hill.addColorStop(.35, "#1d3249"); hill.addColorStop(1, "#070f1b"); c.fillStyle = hill; c.beginPath(); c.ellipse(1000, 1330, 1750, 530, 0, 0, TAU); c.fill();
+    const x = 960 - t * 2, y = 808; c.fillStyle = "#060c17"; c.beginPath(); c.moveTo(x - 92, y); c.lineTo(x - 92, y - 62); c.lineTo(x - 104, y - 60); c.lineTo(x - 50, y - 112); c.lineTo(x + 34, y - 112); c.lineTo(x + 34, y - 140); c.lineTo(x + 50, y - 140); c.lineTo(x + 50, y - 112); c.lineTo(x + 104, y - 60); c.lineTo(x + 92, y - 62); c.lineTo(x + 92, y); c.fill();
+    const f = .85 + .15 * Math.sin(t * 6) * Math.sin(t * 2.3); c.fillStyle = `rgba(255,190,95,${f})`; for (const d of [-66, -26, 14, 54]) c.fillRect(x + d, y - 44, 15, 24);
+    lit(c, () => { dab(c, "255,160,60", x, y - 30, 230, .5 * f); dab(c, "255,160,60", x, y + 26, 300, .22 * f, 50); }); snow(c, t);
+  },
+  potato(c, t) { // by the fire: glow, smoke and embers
+    grad(c, "#070302", "#160803", "#331104"); const f = .8 + .12 * Math.sin(t * 7.3) + .08 * Math.sin(t * 12.7), r = rnd(9);
+    lit(c, () => {
+      dab(c, "255,96,16", 960, 1180, 1150, .75 * f, 620); dab(c, "255,170,60", 960 + Math.sin(t * 3) * 30, 1150, 620, .7 * f, 330);
+      for (let i = 0; i < 9; i++) { const k = (t * .045 + i / 9) % 1; dab(c, "190,140,110", 960 + Math.sin(i * 2.4 + t * .25) * (120 + k * 420), 1000 - k * 900, 200 + k * 260, .13 * Math.sin(k * Math.PI)); }
+      for (let i = 0; i < 80; i++) { const sp = .05 + r() * .12, k = (t * sp + r()) % 1, x = 300 + r() * 1320 + Math.sin(t * 1.3 + i) * 50 * k; dab(c, "255,150,50", x, H + 20 - k * 1150, 3 + r() * 8, (1 - k) * (.6 + .4 * Math.sin(t * 9 + i))); }
     });
   },
-  fork(c, t) {
-    rays(c, -t, "#14614f", "#1b7a63"); plate(c); potato(c, t, 770, false);
-    c.save(); c.translate(1420, 640 + Math.sin(t * 2) * 16); c.rotate(-.75); c.fillStyle = "#dfe6ea";
-    c.fillRect(-13, 0, 26, 330); c.beginPath(); c.roundRect(-56, -70, 112, 84, 26); c.fill(); for (const x of [-56, -19, 18]) c.fillRect(x, -190, 20 + 18 * (x > 0), 130); c.restore();
+  sneak(c, t) { // moonlight through a window, and somebody passing
+    grad(c, "#04070f", "#0a1222", "#03050b"); c.save(); c.transform(1, .1, -.28, 1, 330, -60);
+    const a = once("win", () => { const v = layer(900, 800), k = v.getContext("2d"); k.filter = "blur(9px)"; k.fillStyle = "rgba(150,185,230,.5)"; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) k.fillRect(60 + i * 262, 50 + j * 236, 236, 210); return v; });
+    c.drawImage(a, 420, 130); c.restore();
+    const who = once("who", () => { const v = layer(600, 1000), k = v.getContext("2d"); k.filter = "blur(16px)"; k.fillStyle = "#03060d"; k.beginPath(); k.ellipse(300, 230, 84, 112, 0, 0, TAU); k.fill(); k.beginPath(); k.ellipse(300, 170, 150, 26, -.08, 0, TAU); k.fill(); k.fillRect(212, 80, 176, 92); k.beginPath(); k.moveTo(262, 320); k.quadraticCurveTo(90, 370, 60, 1000); k.lineTo(540, 1000); k.quadraticCurveTo(510, 370, 338, 320); k.fill(); return v; });
+    c.globalAlpha = .93; c.drawImage(who, -500 + t * 150, 210 + Math.sin(t * 3.4) * 7, 560, 930); c.globalAlpha = 1;
+    const r = rnd(31); lit(c, () => { dab(c, "120,160,220", 960, 500, 900, .13); for (let i = 0; i < 70; i++) dab(c, "190,215,255", r() * W + Math.sin(t * .3 + i) * 50, (r() * H + t * 7) % H, 2 + r() * 5, .3 * r()); });
   },
-  empty(c, t) {
-    grad(c, "#1a1020", "#3a1c2c"); spot(c); plate(c);
-    for (let i = 0; i < 16; i++) ell(c, 820 + (i * 73) % 290, 828 + (i * 37) % 50, 5 + i % 4, 4 + i % 3, "#c77f2a");
-    c.fillStyle = "#f4b93a"; c.font = "260px 'Bebas Neue',Impact,sans-serif"; c.textAlign = "center"; c.fillText("?", 960, 760 + Math.sin(t * 2) * 10);
+  fork(c, t) { wood(c, t * 1.6, ["#0b0509", "#36121a", "#8a3a20"], ["#4d1f1d", "#260e12", "#080305", "210,110,70"]); lit(c, () => dab(c, "255,110,40", 700, 760, 900, .3, 260)); snow(c, t * 1.4, 190, 230); },
+  empty(c, t) { // one candle in the dark
+    grad(c, "#020101", "#070403", "#0c0603"); const f = .85 + .1 * Math.sin(t * 8.1) + .07 * Math.sin(t * 13.3), x = 960, y = 800, sw = Math.sin(t * 1.7) * 7 + Math.sin(t * 5.3) * 3;
+    const wax = c.createLinearGradient(x - 34, 0, x + 34, 0); for (const [o, k] of [[0, "#3a2412"], [.4, "#d9a866"], [.65, "#a8733a"], [1, "#24150a"]]) wax.addColorStop(o, k); c.fillStyle = wax; c.beginPath(); c.ellipse(x, y + 60, 34, 9, 0, Math.PI, TAU); c.lineTo(x + 36, H); c.lineTo(x - 36, H); c.fill();
+    lit(c, () => {
+      dab(c, "255,140,50", x, y, 900, .34 * f); dab(c, "255,170,80", x, y + 10, 300, .55 * f); dab(c, "255,190,100", x, y + 110, 70, .6 * f, 130);
+      for (let i = 0; i < 12; i++) { const k = i / 11; dab(c, k < .25 ? "130,120,200" : "255,196,96", x + sw * k * k, y + 42 - k * 92, 26 * Math.sin(Math.PI * (.22 + k * .74)) + 4, .5 * f, 28); }
+      dab(c, "255,248,220", x + sw * .2, y + 14, 15, f, 34);
+    });
+    c.strokeStyle = "#1a0d06"; c.lineWidth = 4; c.beginPath(); c.moveTo(x, y + 56); c.lineTo(x + 2, y + 34); c.stroke();
   },
-  clue(c, t) {
-    rays(c, t, "#3b2a6b", "#49358a"); const x = 960 + Math.sin(t * .8) * 130, y = 760;
-    for (let i = 0; i < 24; i++) ell(c, 560 + i * 35, 780 + Math.sin(i * 1.7) * 34, 7 + i % 5, 6 + i % 4, "#e0a040");
-    c.save(); c.beginPath(); c.arc(x, y, 160, 0, TAU); c.clip(); c.fillStyle = "#d9ecf5"; c.fillRect(0, 0, W, H);
-    for (let i = 0; i < 24; i++) ell(c, x + (560 + i * 35 - x) * 2, y + (780 + Math.sin(i * 1.7) * 34 - y) * 2, 15 + i % 5 * 2, 13 + i % 4 * 2, "#b96a1c"); c.restore();
-    c.strokeStyle = "#f4b93a"; c.lineWidth = 26; c.beginPath(); c.arc(x, y, 160, 0, TAU); c.stroke();
-    c.lineWidth = 44; c.lineCap = "round"; c.strokeStyle = "#7a3d1a"; c.beginPath(); c.moveTo(x + 125, y + 125); c.lineTo(x + 270, y + 270); c.stroke();
+  clue(c, t) { // a torch searching through the fog
+    grad(c, "#05070c", "#0c1219", "#05070a"); const a = -.5 + Math.sin(t * .42) * .34, r = rnd(13);
+    const beam = once("beam", () => { const v = layer(1900, 700), k = v.getContext("2d"); k.filter = "blur(26px)"; const g = k.createLinearGradient(0, 0, 1900, 0); g.addColorStop(0, "rgba(255,236,190,.75)"); g.addColorStop(.5, "rgba(255,230,180,.24)"); g.addColorStop(1, "rgba(255,230,180,0)"); k.fillStyle = g; k.beginPath(); k.moveTo(30, 335); k.lineTo(1880, 40); k.lineTo(1880, 660); k.lineTo(30, 365); k.fill(); return v; });
+    lit(c, () => { c.save(); c.translate(170, 1010); c.rotate(a); c.drawImage(beam, 0, -350); c.restore(); dab(c, "255,240,205", 190, 1000, 130, .95);
+      for (let i = 0; i < 110; i++) { const x = (r() * W + t * 16) % W, y = (r() * H + Math.sin(t * .5 + i) * 30 + H) % H, off = Math.abs(Math.atan2(y - 1010, x - 170) - a); dab(c, "255,240,210", x, y, 2 + r() * 6, off < .17 ? .75 : .05); } });
+    fog(c, "120,140,160", 960, t * 2, .2); fog(c, "120,140,160", 560, t + 90, .06);
   },
 };
-function fit(c, text, size, max) { do { c.font = `${size}px 'Bebas Neue',Impact,sans-serif`; size -= 6; } while (c.measureText(text).width > max && size > 40); }
+const edge = () => once("edge", () => { const v = layer(), c = v.getContext("2d"), g = c.createRadialGradient(W / 2, H / 2, 420, W / 2, H / 2, 1180); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.72)"); c.fillStyle = g; c.fillRect(0, 0, W, H); return v; });
+const noise = () => once("noise", () => { const v = layer(640, 640), c = v.getContext("2d"), d = c.createImageData(640, 640); for (let i = 0; i < d.data.length; i += 4) { const n = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = n; d.data[i + 3] = 255; } c.putImageData(d, 0, 0); return v; });
+function grain(c, a) { c.save(); c.globalCompositeOperation = "overlay"; c.globalAlpha = a; const ox = Math.random() * 640 | 0, oy = Math.random() * 640 | 0; for (let x = -ox; x < W; x += 640) for (let y = -oy; y < H; y += 640) c.drawImage(noise(), x, y); c.restore(); }
+// A little old-film warmth over the family's scenes, so they sit in the same world as the cards.
+function age(c) { c.fillStyle = "rgba(255,150,50,.055)"; c.fillRect(0, 0, W, H); c.globalAlpha = .55; c.drawImage(edge(), 0, 0); c.globalAlpha = 1; grain(c, .07); }
+const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+function words(c, text, y, size, col, a, font = SERIF, space = 0) {
+  c.save(); c.globalAlpha = a; c.textAlign = "center"; c.fillStyle = col; c.shadowColor = "rgba(0,0,0,.85)"; c.shadowBlur = 34;
+  do { c.font = `${size}px ${font}`; c.letterSpacing = space + "px"; size -= 4; } while (c.measureText(text).width > W - 340 && size > 40);
+  c.fillText(text, W / 2 + space / 2, y); c.restore();
+}
+// The soft backgrounds are painted at half size: a quarter of the work, and the softness suits them.
+function scenery(c, art, t) { const v = once("half", () => layer(W / 2, H / 2)), k = v.getContext("2d"); k.setTransform(.5, 0, 0, .5, 0, 0); k.globalAlpha = 1; (ART[art] || ART.house)(k, t); c.imageSmoothingQuality = "high"; c.drawImage(v, 0, 0, W, H); }
 function drawCard(c, card, t) {
-  c.save(); const z = 1 + Math.min(t, 20) * .004; c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-W / 2, -H / 2);
-  (ART[card.art] || house)(c, t); c.restore();
-  c.textAlign = "center"; c.shadowColor = "#000a"; c.shadowBlur = 24; c.shadowOffsetY = 6;
-  c.fillStyle = "#fff6dd"; fit(c, card.title, 190, W - 240); c.fillText(card.title, W / 2, 270);
-  if (card.sub) { c.fillStyle = "#f4b93a"; c.font = "600 54px Figtree,sans-serif"; c.fillText(card.sub, W / 2, 360); }
-  c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetY = 0;
+  scenery(c, card.art, t); c.drawImage(edge(), 0, 0);
+  const a = ease((t - .7) / 1.8), y = 430, gold = once("gold", () => { const g = c.createLinearGradient(0, 290, 0, 450); g.addColorStop(0, "#fff3cf"); g.addColorStop(.55, "#e9c27a"); g.addColorStop(1, "#b98538"); return g; });
+  if (card.sub) words(c, card.sub, y - 178, 50, "#e8d3a6", ease((t - .2) / 1.6), ITAL, 5);
+  words(c, card.title, y, 168, gold, a, SERIF, 4 + t * .25);
+  c.globalAlpha = a * .8; c.fillStyle = "#d8ad62"; const w = 250 * a; c.fillRect(W / 2 - w - 22, y + 70, w, 2); c.fillRect(W / 2 + 22, y + 70, w, 2); c.save(); c.translate(W / 2, y + 71); c.rotate(Math.PI / 4); c.fillRect(-6, -6, 12, 12); c.restore(); c.globalAlpha = 1;
+  grain(c, .13);
 }
 function drawCredits(c, list, t, dur) {
-  grad(c, "#0d1a3c", "#3d3f77"); snow(c, t);
+  scenery(c, "house", t + 12); c.fillStyle = "rgba(2,5,12,.62)"; c.fillRect(0, 0, W, H); c.drawImage(edge(), 0, 0);
   const gap = 104, tall = 330 + list.length * gap, y0 = H - Math.min(1, t / (dur - 2.5)) * (H / 2 + tall / 2);
-  c.textAlign = "center"; c.fillStyle = "#f4b93a"; c.font = "150px 'Bebas Neue',Impact,sans-serif"; c.fillText("The cast", W / 2, y0 + 130);
-  list.forEach((p, i) => {
-    const y = y0 + 270 + i * gap; c.font = "600 52px Figtree,sans-serif";
-    c.textAlign = "right"; c.fillStyle = "#c9d6ee"; c.fillText(p.character || "Themselves", W / 2 - 36, y);
-    c.textAlign = "left"; c.fillStyle = "#fff"; c.fillText(p.name, W / 2 + 36, y);
-  });
+  words(c, "The Players", y0 + 120, 120, "#e9c27a", 1, SERIF, 4);
+  list.forEach((p, i) => { const y = y0 + 270 + i * gap; c.textAlign = "right"; c.fillStyle = "#cdbb94"; c.font = `54px ${ITAL}`; c.fillText(p.character || "Themselves", W / 2 - 40, y); c.textAlign = "left"; c.fillStyle = "#fff6e0"; c.font = `58px ${SERIF}`; c.fillText(p.name, W / 2 + 40, y); });
+  grain(c, .13);
 }
 
 /* ---------- Sound ---------- */
@@ -112,9 +129,26 @@ function measure(buf, from, to) {
   return { l: both ? g / 2 : l >= r ? g : 0, r: both ? g / 2 : l >= r ? 0 : g, oneSided: sides.length > 1 && !both, level: best, gain: g };
 }
 
+// A quiet score made on the spot: slow strings, a music box and wind. An original tune, so nothing to license.
+function score(ctx, out) {
+  const len = ctx.sampleRate * 3.2 | 0, ir = ctx.createBuffer(2, len, ctx.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  const hall = ctx.createConvolver(); hall.buffer = ir; const hallOut = ctx.createGain(); hallOut.gain.value = .5; hall.connect(hallOut).connect(out);
+  const bed = ctx.createGain(); bed.gain.value = 0; bed.connect(out); const send = ctx.createGain(); send.gain.value = .9; bed.connect(send).connect(hall);
+  const wb = ctx.createBuffer(1, ctx.sampleRate * 6, ctx.sampleRate), wd = wb.getChannelData(0); let last = 0; for (let i = 0; i < wd.length; i++) wd[i] = last = last * .985 + (Math.random() * 2 - 1) * .05;
+  for (let i = 0; i < 4000; i++) wd[wd.length - 4000 + i] = wd[wd.length - 4000 + i] * (1 - i / 4000) + wd[i] * (i / 4000);
+  const wind = ctx.createBufferSource(), wf = ctx.createBiquadFilter(), wg = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(); wind.buffer = wb; wind.loop = true; wf.type = "bandpass"; wf.frequency.value = 420; wf.Q.value = .8; wg.gain.value = .5; lfo.frequency.value = .09; lg.gain.value = 190; lfo.connect(lg).connect(wf.frequency); wind.connect(wf).connect(wg).connect(bed); wind.start(); lfo.start();
+  const CH = [[50, 57, 62, 65], [46, 53, 62, 65], [43, 55, 58, 62], [45, 52, 61, 64]], TUNE = [[74, 77, 81, 77], [74, 70, 77, 74], [70, 74, 79, 74], [73, 76, 69, 73]], hz = m => 440 * 2 ** ((m - 69) / 12);
+  let at = ctx.currentTime + .1, bar = 0;
+  const run = () => { while (at < ctx.currentTime + 3) {
+    for (const m of CH[bar % 4]) for (const d of [-5, 5]) { const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = "sawtooth"; o.frequency.value = hz(m); o.detune.value = d; f.type = "lowpass"; f.frequency.value = 620; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.026, at + 2.2); g.gain.linearRampToValueAtTime(0, at + 7.4); o.connect(f).connect(g).connect(bed); o.start(at); o.stop(at + 7.5); }
+    TUNE[bar % 4].forEach((m, i) => { if (bar % 8 > 3 && i % 2) return; for (const [k, v] of [[1, .05], [4, .008]]) { const o = ctx.createOscillator(), g = ctx.createGain(), q = at + .1 + i * 1.5 + (i % 2) * .05; o.frequency.value = hz(m) * k; g.gain.setValueAtTime(0, q); g.gain.linearRampToValueAtTime(v, q + .008); g.gain.exponentialRampToValueAtTime(.0001, q + 2.6 / k); o.connect(g).connect(bed); o.start(q); o.stop(q + 2.7); } });
+    at += 6; bar++; } };
+  return { run, hall, level: (v, s = 1) => bed.gain.setTargetAtTime(v, ctx.currentTime, s) };
+}
+
 const TYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d0028,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"];
 async function grab(url) { const r = await fetch(url); if (!r.ok) throw new Error("couldn't fetch a clip (" + r.status + ")"); return r.blob(); }
-const fonts = () => Promise.all([document.fonts.load("100px 'Bebas Neue'"), document.fonts.load("600 50px Figtree")]).catch(() => {});
+const fonts = () => Promise.all([document.fonts.load("100px 'IM Fell English SC'"), document.fonts.load("50px 'IM Fell English'")]).catch(() => {});
 
 // ctx must be created in the click itself: Safari refuses to start sound any later.
 async function make(plan, say, cancelled = () => false, ctx = new AudioContext()) {
@@ -130,7 +164,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
     for (let i = 0; i < steps.length; i++) {
       const s = steps[i]; stop(); say("Collecting the scenes", i / steps.length);
       if (s.url) { s.blob = await grab(s.url); try { s.audio = await ctx.decodeAudioData(await s.blob.arrayBuffer()); } catch { s.audio = null; } }
-      if (s.kind === "card") s.len = Math.max(4, s.audio ? s.audio.duration + 1.8 : 0);
+      if (s.kind === "card") s.len = Math.max(6, s.audio ? s.audio.duration + 3.6 : 0);
     }
     steps.push({ kind: "credits", len: 7 + plan.credits.length * .9 });
 
@@ -138,6 +172,8 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
     const out = ctx.createMediaStreamDestination(), limit = ctx.createDynamicsCompressor(), trim = ctx.createGain();
     limit.threshold.value = -8; limit.ratio.value = 16; limit.attack.value = .003; limit.release.value = .15; trim.gain.value = 1.7;
     limit.connect(trim).connect(out); // goes to the file only, never the speakers
+
+    const music = score(ctx, limit);
 
     // Load a clip and park it on its first frame, ready to go without a gap.
     const prep = async s => {
@@ -166,16 +202,16 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
       else {
         const v = s.v, vw = v.videoWidth, vh = v.videoHeight; c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
         if (vw) { const k = (vw >= vh ? Math.max : Math.min)(W / vw, H / vh), w = vw * k, h = vh * k; c.drawImage(v, (W - w) / 2, (H - h) / 2, w, h); }
-        if (s.first && t < 3.6) { // who's who, the first time we meet them
-          const a = Math.min(1, t / .4, (3.6 - t) / .4); c.globalAlpha = Math.max(0, a); c.font = "96px 'Bebas Neue',Impact,sans-serif"; const w = Math.max(c.measureText(s.character || s.name).width, 320) + 90;
-          c.fillStyle = "#c8431f"; c.beginPath(); c.roundRect(80, 820, w, 180, 24); c.fill(); c.textAlign = "left"; c.fillStyle = "#fff6dd"; c.fillText(s.character || s.name, 124, 918);
-          c.font = "600 42px Figtree,sans-serif"; c.fillStyle = "#ffd98a"; c.fillText(s.character ? "played by " + s.name : "", 126, 972); c.globalAlpha = 1;
+        age(c);
+        if (s.first && t < 4.2) { // who's who, the first time we meet them
+          c.save(); c.globalAlpha = ease(Math.min(t - .3, 4.2 - t) / .8); const g = c.createLinearGradient(0, 760, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.7)"); c.fillStyle = g; c.fillRect(0, 760, W, 320);
+          c.textAlign = "left"; c.shadowColor = "#000"; c.shadowBlur = 18; c.fillStyle = "#f3d69a"; c.font = `104px ${SERIF}`; c.fillText(s.character || s.name, 110, 946); c.fillStyle = "#fff6e0"; c.font = `50px ${ITAL}`; if (s.character) c.fillText("played by " + s.name, 114, 1010); c.restore();
         }
       }
-      const f = Math.min(1, t / .3, Math.max(0, s.len - t) / .3); if (f < 1) { c.globalAlpha = 1 - Math.max(0, f); c.fillStyle = "#000"; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+      const q = s.kind === "clip" ? .35 : 1, f = Math.min(1, t / q, Math.max(0, s.len - t) / q); if (f < 1) { c.globalAlpha = 1 - Math.max(0, f); c.fillStyle = "#000"; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
     };
     // A worker keeps time so the picture stays steady even if the tab is busy.
-    tick = new Worker(URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${1000 / FPS})`], { type: "text/javascript" }))); tick.onmessage = draw;
+    tick = new Worker(URL.createObjectURL(new Blob([`let ok=1;onmessage=()=>ok=1;setInterval(()=>{if(ok){ok=0;postMessage(0)}},${1000 / FPS})`], { type: "text/javascript" }))); tick.onmessage = () => { music.run(); draw(); setTimeout(() => tick.postMessage(0)); }; // never queue up frames we are too busy to draw
 
     await prep(steps.find(s => s.kind === "clip") || {});
     const stream = new MediaStream([...cv.captureStream(FPS).getVideoTracks(), ...out.stream.getAudioTracks()]), parts = [];
@@ -185,15 +221,21 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
     let done = 0;
     for (let i = 0; i < steps.length; i++) {
       const s = steps[i], next = steps.slice(i + 1).find(x => x.kind === "clip"); await prep(s);
-      if (s.kind === "clip") { s.first = !met.has(s.person); met.add(s.person); await Promise.race([s.v.play(), wait(5000).then(() => { throw new Error(`${s.name}'s clip wouldn't play`); })]); if (s.src) s.src.start(ctx.currentTime, s.v.currentTime); s.vol.gain.setTargetAtTime(1, ctx.currentTime, .05); }
-      else if (s.audio) { const n = ctx.createBufferSource(), g = ctx.createGain(), m = measure(s.audio, 0, s.audio.duration); n.buffer = s.audio; g.gain.value = m.gain || 1; n.connect(g).connect(limit); n.start(ctx.currentTime + .7); }
+      if (s.kind === "clip") { s.first = !met.has(s.person); met.add(s.person); await Promise.race([s.v.play(), wait(5000).then(() => { throw new Error(`${s.name}'s clip wouldn't play`); })]); if (s.src) s.src.start(ctx.currentTime, s.v.currentTime); s.vol.gain.setTargetAtTime(1, ctx.currentTime, .05); music.level(.1, .6); }
+      else if (s.audio) { const n = ctx.createBufferSource(), g = ctx.createGain(), m = measure(s.audio, 0, s.audio.duration); n.buffer = s.audio; g.gain.value = m.gain || 1; n.connect(g); g.connect(limit); const room = ctx.createGain(); room.gain.value = .2; g.connect(room).connect(music.hall); n.start(ctx.currentTime + 1.9); }
+      if (s.kind !== "clip") music.level(s.kind === "credits" ? 1 : .6, .9);
       t0 = performance.now(); cur = s; if (next) prep(next).catch(() => { next.v = null; });
       const began = performance.now(); let fading = false;
       for (;;) {
         stop(); const t = s.kind === "clip" ? s.v.currentTime - s.in : (performance.now() - t0) / 1000;
+        if (s.kind === "clip" && !s.seen && t > Math.min(.6, s.len / 2)) { // never hand over a film with blank scenes
+          s.seen = true; const p = layer(16, 9), k = p.getContext("2d", { willReadFrequently: true }); k.drawImage(s.v, 0, 0, 16, 9); const d = k.getImageData(0, 0, 16, 9).data; let top = 0; for (let j = 0; j < d.length; j += 4) top = Math.max(top, d[j], d[j + 1], d[j + 2]);
+          if (!s.v.videoWidth || top < 6) throw new Error(`${s.name}'s scene has no picture in this browser`);
+        }
         if (s.kind === "clip" && !fading && t > s.len - .2) { fading = true; s.vol.gain.setTargetAtTime(0, ctx.currentTime, .05); }
         say("Making your film", Math.min(1, (done + Math.min(t, s.len)) / total), total - done - t);
-        if (t >= s.len - .02 || s.v?.ended || performance.now() - began > (s.len + 8) * 1000) break; await wait(25);
+        if (t >= s.len - .02 || s.v?.ended || 0) break;
+        if (performance.now() - began > (s.len + 10) * 1000) throw new Error(`${s.name ? s.name + "'s scene" : "a card"} got stuck`); await wait(25);
       }
       done += s.len; if (s.v) { s.v.pause(); s.v.remove(); try { s.src?.stop(); } catch {} const u = s.v.src; s.v = { currentTime: s.in + s.len, videoWidth: 0 }; URL.revokeObjectURL(u); s.blob = null; }
     }
@@ -211,7 +253,7 @@ async function pack(plan, say) {
   for (const s of plan.steps) {
     say("Packing the pieces", n / plan.steps.length); const no = String(++n).padStart(2, "0");
     if (s.kind === "card") {
-      drawCard(c, s, 2); zip.file(`${no} PICTURE.png`, await png()); if (s.url) zip.file(`${no} NARRATOR.mp3`, await grab(s.url));
+      drawCard(c, s, 5); zip.file(`${no} PICTURE.png`, await png()); if (s.url) zip.file(`${no} NARRATOR.mp3`, await grab(s.url));
       rows.push([no, "Picture card" + (s.url ? " + narrator" : ""), s.url ? "Put the narrator's MP3 underneath, and stretch the picture until he has finished." : "Leave it on screen for 4 seconds."]);
     } else {
       zip.file(`${no} SCENE ${s.name}.${s.path.split(".").pop()}`, await grab(s.url));

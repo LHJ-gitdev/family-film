@@ -12,6 +12,8 @@
 <meta name="apple-mobile-web-app-title" content="Film camera">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"IM Fell English SC";src:url(fonts/fell-sc.woff2) format("woff2")}
+@font-face{font-family:"IM Fell English";src:url(fonts/fell.woff2) format("woff2")}
 :root{--bg:#0d1714;--card:#16241f;--ink:#eef3f0;--mute:#9fb3aa;--red:#e0233c;--gold:#f4b93a;--line:#29413a}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Figtree,system-ui,sans-serif;-webkit-text-size-adjust:100%}
@@ -208,7 +210,7 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 <section id="v-me" class="wrap hidden"><div id="meBody"></div></section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
-<script src="film.js?v=2"></script>
+<script src="film.js?v=3"></script>
 <script>
 {
 const API="https://orzkuehtrtmqcmrjgmag.supabase.co/functions/v1/film";
@@ -464,7 +466,9 @@ let mkStop=false,mkOn=false,made=null;
 const mins=x=>x>90?`about ${Math.round(x/60)} minutes left`:x>8?`about ${Math.ceil(x/10)*10} seconds left`:"nearly there";
 async function voice(){for(let i=0;i<30;i++){const r=await fetch(API.replace(/film$/,"narrate"),{method:"POST",headers:{"content-type":"application/json",apikey:KEY},body:JSON.stringify({code,action:"make"})});const j=await r.json().catch(()=>({error:"bad reply"}));if(!r.ok)throw new Error(j.error);if(!j.left)return;if(mkStop)throw new Error("stopped")}}
 async function makeFilm(noVoice){
- if(mkOn)return;mkOn=true;const ctx=new AudioContext();ctx.resume();
+ if(mkOn)return;
+ if(!/Chrome\//.test(navigator.userAgent)){$("mk").classList.remove("hidden");mk("This needs Chrome","Safari leaves the scenes blank. Copy your link, open Chrome on this MacBook and paste it in.",'<button class="gold big" id="mkCopy">Copy my link</button><button id="mkX">Close</button>');return}
+ mkOn=true;const ctx=new AudioContext();ctx.resume();
  mkStop=false;$("mk").classList.remove("hidden");
  const halt='<button id="mkHalt">Stop</button>';
  try{
@@ -479,6 +483,7 @@ async function makeFilm(noVoice){
 }
 $("mGo").onclick=makeFilm;
 $("mk").addEventListener("click",e=>{const id=e.target.closest("button")?.id;
+ if(id==="mkCopy")navigator.clipboard.writeText(location.href).then(()=>e.target.textContent="✓ Copied. Now paste it in Chrome",()=>toast("Copy the address from the top of the window"));
  if(id==="mkHalt")mkStop=true;if(id==="mkX")$("mk").classList.add("hidden");if(id==="mkGo")makeFilm();if(id==="mkMute")makeFilm(true);
  if(id==="mkDl")save(made.blob,"Family film."+made.ext);
  if(id==="mkPlay"){const v=$("mkV");v.src=URL.createObjectURL(made.blob);v.classList.remove("hidden");$("mk").requestFullscreen?.().catch(()=>{});v.play().catch(()=>{})}
