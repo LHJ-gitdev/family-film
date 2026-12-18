@@ -234,9 +234,9 @@ const setMode=m=>{hp.set("m",m);hp.set("c",code);location.hash=hp.toString();boo
 let menuOpen=false,st=null,stream=null,rec=null,chunks=[],recStart=0,blob=null,mime="",busy=false,queue=[],autoStop=0;
 const MAXS=60,BPS=6e6; // 60s at 6 Mbps stays under the 50 MB storage limit
 async function startCam(){
- // Echo cancelling on + auto gain is what makes an iPhone use its louder, levelled, single-channel mic mode.
+ // One channel, so the sound is not stuck on the left. Volume was fine as it was, so no auto gain.
  try{
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:{echoCancellation:true,autoGainControl:true,noiseSuppression:true,channelCount:1}});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:{echoCancellation:false,noiseSuppression:true,channelCount:1}});
   $("cam").srcObject=stream;
  }catch(e){toast("Camera blocked: "+e.message+". Allow camera and microphone, then reload.",6e5)}
 }
