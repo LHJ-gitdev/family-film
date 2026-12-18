@@ -148,7 +148,9 @@ function renderPhone(){
  put("pScenes",st.list.map((s,i)=>`<button data-shot="${s.n}" ${busy?"disabled":""} style="${s.n===st.shot?"border-color:var(--gold)":""}">Scene ${i+1} ${s.done?'<span class="tick">✓</span>':""}</button>`).join(""));
  const ph=st.phase||"idle";
  let ctl="";
- if(!p||st.shot==null)ctl=`<span class="mute">${p?"Pick a scene.":"Tap your name."}</span>`;
+ if(p&&ph==="intro")ctl=`<button class="gold big" id="startScenes">▶ Ready: show my first scene</button>`;
+ else if(p&&ph==="wrap")ctl=`<span style="font-weight:800">🎬 That's a wrap!</span><button class="big" id="nextPerson">Next person</button>`;
+ else if(!p||st.shot==null)ctl=`<span class="mute">${p?"Pick a scene.":"Tap your name."}</span>`;
  else if(ph==="idle")ctl=`<button class="red big" id="goRec">● Record</button>`;
  else if(ph==="countdown")ctl=`<span class="mute">Get ready…</span>`;
  else if(ph==="recording")ctl=`<span class="rec">Recording</span><button class="big" id="stopRec">■ Stop</button>`;
@@ -157,7 +159,8 @@ function renderPhone(){
  if(ph==="recording"&&!rec)ctl=`<button class="big" id="again">↺ Reset</button>`;
  if($("pCtl").dataset.k!==ctl){$("pCtl").innerHTML=ctl;$("pCtl").dataset.k=ctl}
  const sc=st.scene;
- $("pState").textContent=sc?`${sc.title}${sc.place?" · "+sc.place:""}`:"";
+ $("pScenes").classList.toggle("hidden",ph==="intro"||ph==="wrap");
+ $("pState").textContent=ph==="intro"&&st.card?`Character card showing on the TV: ${st.card.character}`:ph==="wrap"?"All their scenes are done.":sc?`${sc.title}${sc.place?" · "+sc.place:""}`:"";
 }
 async function set(patch){try{st=await api("studio_set",patch);renderPhone()}catch(e){toast("Couldn't reach the studio: "+e.message)}}
 async function doRecord(){
@@ -182,7 +185,7 @@ async function keep(){
  queue.push({b,shot,person,tries:0});backToCam();
  // move to next unfinished scene for this person
  const nx=st.list.find(s=>s.n!==shot&&!s.done);
- await set({phase:"idle",...(nx?{shot:nx.n}:{})});
+ await set(nx?{phase:"idle",shot:nx.n}:{phase:"wrap"});
  pump();
 }
 async function pump(){
@@ -202,12 +205,14 @@ async function pump(){
 }
 addEventListener("beforeunload",e=>{if(queue.length){e.preventDefault();e.returnValue=""}});
 $("v-phone").addEventListener("click",e=>{
- const p=e.target.closest("[data-person]");if(p){menuOpen=false;const role=p.dataset.person;set({person:role,shot:null,phase:"idle"}).then(()=>{const f=st.list.find(s=>!s.done)||st.list[0];if(f)set({shot:f.n})});return}
+ const p=e.target.closest("[data-person]");if(p){menuOpen=false;const role=p.dataset.person;set({person:role,shot:null,phase:"intro"}).then(()=>{const f=st.list.find(s=>!s.done)||st.list[0];if(f)set({shot:f.n})});return}
  const s=e.target.closest("[data-shot]");if(s){set({shot:+s.dataset.shot,phase:"idle"});return}
  const id=e.target.closest("button")?.id;
  if(id==="pMenu"){menuOpen=!menuOpen;renderPhone();return}
  if(id==="goRec")doRecord();if(id==="stopRec")stopRec();if(id==="keep")keep();
  if(id==="again"){backToCam();set({phase:"idle"})}
+ if(id==="startScenes")set({phase:"idle"});
+ if(id==="nextPerson")set({person:null,shot:null,phase:"idle"});
 });
 
 /* ---------- TV ---------- */
@@ -219,10 +224,20 @@ function renderTV(){
  const left=3-((Date.now()+off)-st.phase_at)/1000;
  if(ph==="countdown"&&left>0){$("tvBody").innerHTML=`<div class="cdn">${Math.ceil(left)}</div>`;return}
  if(!p){$("tvBody").innerHTML=`<h1 style="font-size:9vw">Lights, camera…</h1><p class="meta">Liam will get you set up in a moment.</p>`;return}
+ const cd=st.card;
+ if(ph==="intro"){$("tvBody").innerHTML=`
+  <div class="meta">Hello ${esc(p.name)}. Today, you are…</div>
+  <div class="who" style="font-size:8vw">${esc(cd?.character||p.name)}</div>
+  ${cd?.villain?'<div style="background:var(--red);color:#fff;font-family:Bebas Neue;font-size:5vw;padding:1vh 2vw;border-radius:1vw;justify-self:start">🦹 You are the villain. Keep it secret!</div>':""}
+  ${cd?.about?`<div class="title" style="font-weight:600">${esc(cd.about)}</div>`:""}
+  ${cd?.costume?`<div class="meta">Dress-up idea: ${esc(cd.costume)}</div>`:""}
+  <div class="meta">Hats, wigs and bits are on the table. Use them or don't. Make the character yours, and take your time.</div>
+  <div class="bigger">When you're ready, tap <b>Ready</b> on the phone. You have ${st.list.length} scene${st.list.length===1?"":"s"}.</div>`;return}
+ if(ph==="wrap"){$("tvBody").innerHTML=`<h1 style="font-size:10vw">That's a wrap, ${esc(p.name)}! 🎬</h1><p class="title" style="font-weight:600">Brilliant. Now not a word to anyone about what you did in here.</p><p class="meta">Take the costume off and send in the next person.</p>`;return}
  if(!sc){$("tvBody").innerHTML=`<div class="who">${esc(p.name)}</div><p class="meta">Pick a scene on the phone.</p>`;return}
  const i=st.list.findIndex(s=>s.n===sc.n);
  $("tvBody").innerHTML=`
- <div class="row" style="justify-content:space-between"><div class="who">${esc(p.name)}</div><div class="meta">${ph==="recording"?'<span class="rec" style="font-size:3vw">REC</span>':ph==="review"?"Watch it back on the phone: keep it or go again":`Scene ${i+1} of ${st.list.length}`}</div></div>
+ <div class="row" style="justify-content:space-between"><div class="who">${esc(p.name)}${cd?.character?` <span style="font-size:3vw;color:var(--mute)">as ${esc(cd.character)}</span>`:""}</div><div class="meta">${ph==="recording"?'<span class="rec" style="font-size:3vw">REC</span>':ph==="review"?"Watch it back on the phone: keep it or go again":`Scene ${i+1} of ${st.list.length}`}</div></div>
  <div class="title">${esc(sc.title)}</div>
  ${sc.place||sc.props?`<div class="meta">${sc.place?"📍 "+esc(sc.place):""}${sc.props?" · Props: "+esc(sc.props):""}</div>`:""}
  ${sc.do?.length?`<ol>${sc.do.map(d=>`<li>${esc(d)}</li>`).join("")}</ol>`:""}
