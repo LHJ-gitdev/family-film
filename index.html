@@ -52,6 +52,8 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 #pSide{flex:none;display:flex;flex-direction:column;gap:8px}
 #pState{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.45em}
 #pCtl{min-height:72px}
+#pOff{position:absolute;inset:0;z-index:6;background:#000;border:0;border-radius:0;color:var(--mute);font-weight:600;font-size:22px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center}
+#pOffUp{font-size:14px;font-weight:400}
 @media (orientation:landscape){
  #v-phone{flex-direction:row}
  #pSide{width:150px}
@@ -73,6 +75,7 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 <span id="pUp" class="mute" style="font-size:14px"></span>
 <div id="pState"></div>
 <div id="pCtl" class="row"></div></div>
+<button id="pOff" class="hidden"><span>Tap to start</span><span id="pOffUp"></span></button>
 </section>
 <div id="cd" class="hidden"></div>
 
@@ -161,13 +164,18 @@ function renderPhone(){
  if(!st)return;
  $("pUp").textContent=queue.length?`Uploading ${queue.length}…`:"✓ All saved";
  const p=st.cast.find(c=>c.role===st.person);
+ // Nobody on set + "wrap" means the set is shut: both screens dark until someone taps the phone.
+ const shut=!p&&st.phase==="wrap";
+ $("pOff").classList.toggle("hidden",!shut);
+ $("pOffUp").textContent=queue.length?"Still saving the last take, leave this page open":"";
+ stream?.getTracks().forEach(t=>t.enabled=!shut);
  $("pWho").textContent=p?`On set: ${p.name}`:"Pick who's on set";
  put("pPeople",st.cast.map(c=>`<button data-person="${esc(c.role)}" ${busy?"disabled":""} style="${c.role===st.person?"border-color:var(--gold)":""}">${esc(c.name)}<br><span class="mute" style="font-weight:400;font-size:14px">${c.done}/${c.total} done</span></button>`).join(""));
  put("pScenes",st.list.map((s,i)=>`<button data-shot="${s.n}" ${busy?"disabled":""} style="${s.n===st.shot?"border-color:var(--gold)":""}">Scene ${i+1} ${s.done?'<span class="tick">✓</span>':""}</button>`).join(""));
  const ph=st.phase||"idle";
  let ctl="";
  if(p&&ph==="intro")ctl=`<button class="gold big" id="startScenes">▶ Ready: show my first scene</button>`;
- else if(p&&ph==="wrap")ctl=`<span style="font-weight:800">🎬 That's a wrap!</span><button class="big" id="nextPerson">Next person</button>`;
+ else if(p&&ph==="wrap")ctl=`<button class="red big" id="endScene">🎬 End scene</button>`;
  else if(!p||st.shot==null)ctl=`<span class="mute">${p?"Pick a scene.":"Tap your name."}</span>`;
  else if(ph==="idle")ctl=`<button class="red big" id="goRec">● Record</button>`;
  else if(ph==="countdown")ctl=`<span class="mute">Get ready…</span>`;
@@ -178,7 +186,7 @@ function renderPhone(){
  if($("pCtl").dataset.k!==ctl){$("pCtl").innerHTML=ctl;$("pCtl").dataset.k=ctl}
  const sc=st.scene;
  $("pSheet").classList.toggle("hidden",!!p&&!menuOpen&&(st.shot!=null||ph==="intro"||ph==="wrap"));
- $("pState").textContent=ph==="intro"&&st.card?`Character card showing on the TV: ${st.card.character}`:ph==="wrap"?"All their scenes are done.":sc?`${sc.title}${sc.place?" · "+sc.place:""}`:"";
+ $("pState").textContent=ph==="intro"&&st.card?`Character card showing on the TV: ${st.card.character}`:ph==="wrap"?"That's a wrap! Thank you for your part.":sc?`${sc.title}${sc.place?" · "+sc.place:""}`:"";
 }
 async function set(patch){try{st=await api("studio_set",patch);renderPhone()}catch(e){toast("Couldn't reach the studio: "+e.message)}}
 // Watch-back ends where the saved take will: 1s off the end. Same rule as CUT_END in the `film` function.
@@ -239,7 +247,8 @@ $("v-phone").addEventListener("click",e=>{
  if(id==="goRec")doRecord();if(id==="stopRec")stopRec();if(id==="keep")keep();
  if(id==="again"){backToCam();set({phase:"idle"})}
  if(id==="startScenes")set({phase:"idle"});
- if(id==="nextPerson")set({person:null,shot:null,phase:"idle"});
+ if(id==="endScene"){menuOpen=false;set({person:null,shot:null,phase:"wrap"})}
+ if(id==="pOff")set({phase:"idle"});
 });
 
 /* ---------- TV ---------- */
@@ -250,7 +259,10 @@ function renderTV(){
  const p=st.cast.find(c=>c.role===st.person),sc=st.scene,ph=st.phase||"idle";
  const left=3-((Date.now()+off)-st.phase_at)/1000;
  if(ph==="countdown"&&left>0){$("tvBody").innerHTML=`<div class="cdn">${Math.ceil(left)}</div>`;return}
- if(!p){$("tvBody").innerHTML=`<h1 style="font-size:9vw">Lights, camera…</h1><p class="meta">Liam will get you set up in a moment.</p>`;return}
+ const shut=!p&&ph==="wrap";
+ $("tvStatus").classList.toggle("hidden",shut);$("v-tv").style.background=shut?"#000":"";
+ if(shut){$("tvBody").innerHTML=`<p class="meta" style="text-align:center;opacity:.5">Next up? Tap the phone to start.</p>`;return}
+ if(!p){$("tvBody").innerHTML=`<h1 style="font-size:9vw">Lights, camera…</h1><p class="meta">Tap your name on the phone to begin.</p>`;return}
  const cd=st.card;
  if(ph==="intro"){$("tvBody").innerHTML=`
   <div class="meta">Hello ${esc(p.name)}. Today, you are…</div>
@@ -260,7 +272,7 @@ function renderTV(){
   ${cd?.costume?`<div class="meta">Dress-up idea: ${esc(cd.costume)}</div>`:""}
   <div class="meta">Hats, wigs and bits are on the table. Use them or don't. Make the character yours, and take your time.</div>
   <div class="bigger">When you're ready, tap <b>Ready</b> on the phone. You have ${st.list.length} scene${st.list.length===1?"":"s"}.</div>`;return}
- if(ph==="wrap"){$("tvBody").innerHTML=`<h1 style="font-size:10vw">That's a wrap, ${esc(p.name)}! 🎬</h1><p class="title" style="font-weight:600">Brilliant. Now not a word to anyone about what you did in here.</p><p class="meta">Take the costume off and send in the next person.</p>`;return}
+ if(ph==="wrap"){$("tvBody").innerHTML=`<h1 style="font-size:10vw">That's a wrap, ${esc(p.name)}! 🎬</h1><p class="title" style="font-weight:600">Thank you for your part in this. You were brilliant. Now, not a word to anyone about what you did in here.</p><p class="meta">Take the costume off, then tap <b>End scene</b> on the phone and you're free to go.</p>`;return}
  if(!sc){$("tvBody").innerHTML=`<div class="who">${esc(p.name)}</div><p class="meta">Pick a scene on the phone.</p>`;return}
  const i=st.list.findIndex(s=>s.n===sc.n);
  $("tvBody").innerHTML=`
