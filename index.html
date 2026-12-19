@@ -120,7 +120,7 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 <section id="v-phone" class="hidden">
 <div id="pStage"><video id="cam" playsinline autoplay muted></video><video id="rev" class="hidden" playsinline controls></video>
 <div id="pTurn" class="hidden">Turn the phone sideways for a widescreen film</div>
-<div id="pSheet"><h1 id="pTitle">Choose your name</h1><div id="pPeople" class="grid"></div><div id="pKey"><span><i style="background:var(--gold)"></i>Awaiting their masterpiece</span><span><i style="background:#4fd18b"></i>Masterpiece complete</span></div><div id="pScenes" class="row" style="margin-top:12px"></div><p id="pNote" class="mute" style="font-size:14px">Keep this screen on. Only kept takes are saved; they upload in the background.</p></div></div>
+<div id="pSheet"><h1 id="pTitle">Choose your name</h1><button id="pTest" style="align-self:center">🎤 Sound check</button><div id="pPeople" class="grid"></div><div id="pKey"><span><i style="background:var(--gold)"></i>Awaiting their masterpiece</span><span><i style="background:#4fd18b"></i>Masterpiece complete</span></div><div id="pScenes" class="row" style="margin-top:12px"></div><p id="pNote" class="mute" style="font-size:14px">Keep this screen on. Only kept takes are saved; they upload in the background.</p></div></div>
 <div id="pSide"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><strong id="pWho">Pick who's on set</strong><span id="pNav"><button id="pBack" aria-label="Back one step">‹ Back</button><button id="pNames" aria-label="Back to the names">Names</button><button id="pMenu" aria-label="Menu">☰</button></span></div>
 <span id="pUp" class="mute" style="font-size:14px"></span>
 <div id="pState"></div>
@@ -247,6 +247,7 @@ let micBad=false;
 const micLive=()=>{const t=stream?.getAudioTracks()[0];return !!t&&t.readyState==="live"&&!t.muted};
 async function micReady(){
  if(!micBad&&micLive())return true;
+ if(micBad)plainMic=!plainMic;
  stream?.getTracks().forEach(t=>t.stop());stream=null;await startCam();
  for(let i=0;i<20&&stream&&!micLive();i++)await new Promise(r=>setTimeout(r,100));
  if(micLive()){micBad=false;return true}
@@ -269,19 +270,42 @@ function mp4Sound(buf){
  }
  return n;
 }
-async function hasSound(b){
+// Looks inside a finished recording. ok: true = sound, false = none, null = can't tell.
+async function soundIn(b){
+ let n=null,peak=null;
  try{
-  const buf=await b.arrayBuffer();
-  if(/mp4/.test(b.type)&&mp4Sound(buf)===0)return false;
-  const a=await new OfflineAudioContext(1,1,48000).decodeAudioData(buf);let top=0;
-  for(let c=0;c<a.numberOfChannels;c++){const x=a.getChannelData(c);for(let i=0;i<x.length;i+=7)top=Math.max(top,Math.abs(x[i]))}
-  return top>1e-4;
- }catch(e){return true} // can't tell, so don't cry wolf
+  const buf=await b.arrayBuffer();if(/mp4/.test(b.type))n=mp4Sound(buf);
+  if(n!==0){const a=await new OfflineAudioContext(1,1,48000).decodeAudioData(buf);peak=0;
+   for(let c=0;c<a.numberOfChannels;c++){const x=a.getChannelData(c);for(let i=0;i<x.length;i+=7)peak=Math.max(peak,Math.abs(x[i]))}}
+ }catch(e){}
+ return{ok:n===0?false:peak===null?null:peak>.004,n,peak};
 }
+// A three second test that uses the same recording path as a real take, then plays it back.
+async function soundCheck(){
+ if(busy)return;busy=true;const btn=$("pTest"),say=t=>{btn.textContent=t};let bad="";
+ try{
+  for(const go of[1,2]){
+   say("🎤 Getting ready…");
+   if(!await micReady()){bad="The iPhone isn't giving the app a microphone.";micBad=true;continue}
+   const m=pickMime(),parts=[],q=new MediaRecorder(stream,m?{mimeType:m,videoBitsPerSecond:BPS}:{videoBitsPerSecond:BPS});
+   q.ondataavailable=e=>e.data.size&&parts.push(e.data);const end=new Promise(r=>q.onstop=r);q.start(1000);
+   for(const k of[3,2,1]){say(`🗣 Talk now… ${k}`);await new Promise(r=>setTimeout(r,1000))}
+   q.stop();await end;say("Checking…");
+   const b=new Blob(parts,{type:q.mimeType||m||"video/mp4"}),x=await soundIn(b),t=stream.getAudioTracks()[0];
+   if(x.ok===false){bad=x.n===0?"The recording has no sound in it.":"The recording is silent.";micBad=true;bad+=` (${t?`${t.label||"mic"}, ${t.readyState}${t.muted?", muted":""}`:"no mic"})`;continue}
+   const a=new Audio(URL.createObjectURL(b));a.play().catch(()=>{});
+   say(x.ok?`✅ Sound is recording${x.peak<.04?", but it's very quiet":""}. Playing it back`:"❓ Listen: can you hear yourself?");
+   busy=false;return;
+  }
+  say("❌ No sound. Tap to try again");toast("🔇 "+bad+" End any calls, close other apps that use the mic, then try again.",20000);
+ }catch(e){say("❌ Sound check failed. Tap to try again");toast(e.message,15000)}
+ busy=false;
+}
+let plainMic=false; // if the careful mic settings give silence, ask for the iPhone's ordinary ones
 async function startCam(){
  // One channel, so the sound is not stuck on the left. Volume was fine as it was, so no auto gain.
  try{
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:{echoCancellation:false,noiseSuppression:true,channelCount:1}});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:plainMic?true:{echoCancellation:false,noiseSuppression:true,channelCount:1}});
   $("cam").srcObject=stream;
  }catch(e){toast("Camera blocked: "+e.message+". Allow camera and microphone, then reload.",6e5)}
 }
@@ -314,7 +338,7 @@ function renderPhone(){
  else if(ph==="countdown")ctl=`<span></span>`;
  else if(ph==="recording")ctl=`<button class="round" id="stopRec">■ Stop</button>`;
  else if(ph==="review"&&blob?.mute)ctl=`<span class="tapme">🔇 No sound on that one</span><button class="gold big" id="again">↺ Go again</button><button id="keep">Keep it silent</button>`;
- else if(ph==="review")ctl=`<button class="gold big" id="keep">✓ Keep it</button><button class="big" id="again">↺ Go again</button>`;
+ else if(ph==="review")ctl=`${blob?.heard?`<span class="mute">🔊 Sound recorded</span>`:""}<button class="gold big" id="keep">✓ Keep it</button><button class="big" id="again">↺ Go again</button>`;
  if(ph==="review"&&!blob)ctl=`<button class="big" id="again">↺ Back</button>`;
  if(ph==="recording"&&!rec)ctl=`<button class="big" id="again">↺ Reset</button>`;
  if($("pCtl").dataset.k!==ctl){$("pCtl").innerHTML=ctl;$("pCtl").dataset.k=ctl}
@@ -350,7 +374,7 @@ async function doRecord(){
  rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
  const wordy=!!st.scene?.lines?.length;
  rec.onstop=async()=>{const b=new Blob(chunks,{type:rec.mimeType||mime||"video/mp4"});b.dur=(Date.now()-recStart)/1000;rec=null;
-  if(!await hasSound(b)){micBad=true;b.mute=wordy}
+  const heard=await soundIn(b);b.heard=heard.ok;if(heard.ok===false){micBad=true;b.mute=wordy}
   blob=b;const v=$("rev");v.src=URL.createObjectURL(blob);v.classList.remove("hidden");$("cam").classList.add("hidden");v.play().catch(()=>{});set({phase:"review"})};
  recStart=Date.now();rec.start(1000);
  autoStop=setTimeout(()=>{if(rec){toast("Max length reached");rec.stop()}},MAXS*1000);
@@ -399,6 +423,7 @@ $("v-phone").addEventListener("click",e=>{
  const p=e.target.closest("[data-person]");if(p){const c=st.cast.find(c=>c.role===p.dataset.person);if(c.total&&c.done>=c.total)askSure(c);else pick(c.role);return}
  const s=e.target.closest("[data-shot]");if(s){menuOpen=false;set({shot:+s.dataset.shot,phase:"idle"});return}
  const id=e.target.closest("button")?.id;
+ if(id==="pTest"){soundCheck();return}
  if(id==="pBack"){goBack();return}
  if(id==="pNames"){toNames();return}
  if(id==="pMenu"){menuOpen=!menuOpen;renderPhone();return}
