@@ -257,14 +257,13 @@ function words(c, text, y, size, col, a, font = TITLE, space = 0) { // space is 
 function scenery(c, art, t, len) { const v = once("half", () => layer(W / 2, H / 2)), k = v.getContext("2d"); k.setTransform(.5, 0, 0, .5, 0, 0); k.globalAlpha = 1; (ART[art] || ART.house)(k, t, len); c.imageSmoothingQuality = "high"; c.drawImage(v, 0, 0, W, H); }
 // Proper pictures live in art/<name>.jpg. If one isn't there, the drawn scenery stands in.
 // A card can have several: "village, clock, lane". They share the card's time, so nothing sits still for long.
-const PICS = {}, picList = p => (p || "").split(",").map(x => x.trim()).filter(Boolean), SHOT = 7.5; // seconds a picture holds, roughly
-// If there are more shots than pictures, the camera goes in closer on a different part instead of repeating the same view.
+const PICS = {}, picList = p => (p || "").split(",").map(x => x.trim()).filter(Boolean), SHOT = 7.5; // a guide for whoever writes the story: one picture for every 7 or 8 seconds of card
 const VIEWS = [[1.04, .5, .5], [1.75, .22, .78], [1.75, .8, .74], [1.45, .5, .85]];
 async function loadPics(steps) { for (const n of new Set(steps.flatMap(s => picList(s.pic)))) if (!(n in PICS)) { const i = new Image(); i.crossOrigin = "anonymous"; i.src = `art/${n}.jpg`; PICS[n] = await i.decode().then(() => i, () => null); } }
 // A picture whose name starts with "in-" is indoors, so no snow falls on it.
 function picture(c, i, t, indoors, view = 0, clock = t) { const [z, x, y] = VIEWS[view % VIEWS.length], k = Math.max(W / i.width, H / i.height) * (z + t * .006), w = i.width * k, h = i.height * k; c.drawImage(i, (W - w) * x - (view ? 0 : t * 2), (H - h) * y, w, h); if (!indoors) snow(c, clock, 10, 70); }
-// Works out which shots a card needs, then fades from one to the next.
-function shots(card) { const have = picList(card.pic).filter(p => PICS[p]); if (!have.length) return []; const n = Math.max(have.length, Math.round((card.len || SHOT) / SHOT)); const used = {}; return Array.from({ length: n }, (_, j) => have[Math.floor(j * have.length / n)]).map(p => ({ p, view: (used[p] = (used[p] ?? -1) + 1) })); }
+// Every picture on a card is a different one. Never crop in on the same picture to fill time (Liam).
+function shots(card) { return picList(card.pic).filter(p => PICS[p]).map(p => ({ p, view: 0 })); }
 function slides(c, list, card, t) {
   const each = (card.len || SHOT) / list.length, j = Math.min(list.length - 1, Math.max(0, Math.floor(t / each))), into = t - j * each, FADE = 1;
   const one = (q, age) => picture(c, PICS[q.p], age, q.p.startsWith("in-"), q.view, t);
