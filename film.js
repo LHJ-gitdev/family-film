@@ -290,7 +290,9 @@ function drawCredits(c, list, t, dur, art = "house", pic = "") {
 }
 
 // STARRING: a slowed-down turn to the camera, then a freeze and the character's name slamming in. Marked by a caption that starts with *.
-const HOLD = 1.2, TURN = 2.9; // seconds frozen, most seconds of the take used. Plays at 75% speed, or slower if somebody rushed it
+// The TV asks for hide (0.8s), reveal (2.4s), pose (2.2s), and people run a little behind it, so the pose is safely in place by POSE.
+const POSE = 5; // the freeze lands here, or at the end of a shorter take
+const HOLD = 1.2, TURN = 3.5; // seconds frozen, most seconds of the take used. Plays at 75% speed, or slower if somebody rushed it
 function starTitle(c, s, t) {
   const g = c.createLinearGradient(0, 560, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(8,3,1,.88)"); c.fillStyle = g; c.fillRect(0, 560, W, 520);
   if (s.bill) words(c, s.bill, 130, 60, CREAM, ease(Math.min(t / .4, (s.len - t) / .3)), TEXT, .3);
@@ -376,7 +378,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
   for (const s of steps) if (s.kind === "clip" && s.caption === "-") { s.caption = ""; s.silent = true; } // a scene with no words: keep all of it
   delete memo.crash; const stars = steps.filter(s => s.kind === "clip" && s.caption?.startsWith("*"));
   stars.forEach((s, i) => { s.star = s.caption.slice(1).trim(); s.caption = ""; s.snappy = false; s.bill = i === 0 ? "Starring" : i === stars.length - 1 ? "and" : ""; s.no = i; });
-  const starTime = (s, a, b) => { if (b - a > 4) a += .5; const w = Math.min(b - a, TURN); s.slow = w < 2.2 ? Math.max(.5, .75 * w / 2.2) : .75; s.in = a; s.outAt = a + w; s.hit = w / s.slow; s.len = Math.max(s.hit + HOLD, 4); };
+  const starTime = (s, a, b) => { const end = s.tuned ? b : Math.min(b, a + POSE), w = Math.min(end - a, TURN); a = end - w; s.slow = w < 2.2 ? Math.max(.5, .75 * w / 2.2) : .75; s.in = a; s.outAt = a + w; s.hit = w / s.slow; s.len = Math.max(s.hit + HOLD, 4); };
   let lock = null, rec = null, tick = null;
   try {
     for (let i = 0; i < steps.length; i++) {
