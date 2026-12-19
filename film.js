@@ -6,7 +6,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const TAU = Math.PI * 2;
 
 /* ---------- The look: candlelight, snow, fog and film grain. All drawn here, no image files. ---------- */
-const SERIF = "'IM Fell English SC',Georgia,serif", ITAL = "'IM Fell English',Georgia,serif";
+const TITLE = "'Film Title',Futura,sans-serif", TEXT = "'Film Text',Futura,sans-serif", CREAM = "#fbe9c6"; // Josefin Sans, semi-bold and regular
 const layer = (w = W, h = H) => { const v = document.createElement("canvas"); v.width = w; v.height = h; return v; };
 const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const memo = {}, once = (k, f) => memo[k] || (memo[k] = f());
@@ -143,7 +143,7 @@ const ART = {
     c.fillStyle = "#b87236"; c.beginPath(); c.ellipse(1040, 905, 104, 80, .12, 0, TAU); c.fill(); c.fillStyle = "#e9c795"; c.beginPath(); c.ellipse(1112, 934, 66, 42, .1, 0, TAU); c.fill(); c.fillStyle = "#20100a"; c.beginPath(); c.ellipse(1166, 914, 22, 17, 0, 0, TAU); c.fill(); c.fillStyle = "#5d2f14"; c.beginPath(); c.ellipse(985, 918, 36, 78, .3, 0, TAU); c.fill();
     c.strokeStyle = "#20100a"; c.lineWidth = 6; c.beginPath(); c.arc(1062, 890, 20, .2, Math.PI - .2); c.stroke(); c.beginPath(); c.arc(1122, 936, 30, .4, Math.PI - .6); c.stroke();
     lit(c, () => { dab(c, "255,120,40", 1440, 880, 760, .5 * f, 480); dab(c, "255,150,60", 900, 960, 620, .25 * f, 130); });
-    for (let i = 0; i < 3; i++) { const k = (t * .22 + i / 3) % 1; c.save(); c.globalAlpha = Math.sin(k * Math.PI) * .85; c.fillStyle = "#f3dcae"; c.font = `${36 + k * 46}px ${ITAL}`; c.fillText("z", 1080 + k * 70 + Math.sin(t + i) * 8, 830 - k * 200); c.restore(); }
+    for (let i = 0; i < 3; i++) { const k = (t * .22 + i / 3) % 1; c.save(); c.globalAlpha = Math.sin(k * Math.PI) * .85; c.fillStyle = "#f3dcae"; c.font = `${36 + k * 46}px ${TEXT}`; c.fillText("z", 1080 + k * 70 + Math.sin(t + i) * 8, 830 - k * 200); c.restore(); }
   },
   // The railway pictures. Each one matches a line the storyteller says.
   train(c, t) { railway(c, t, 0); },
@@ -247,31 +247,34 @@ function grain(c, a) { c.save(); c.globalCompositeOperation = "overlay"; c.globa
 // A little old-film warmth over the family's scenes, so they sit in the same world as the cards.
 function age(c) { c.fillStyle = "rgba(255,150,50,.055)"; c.fillRect(0, 0, W, H); c.globalAlpha = .55; c.drawImage(edge(), 0, 0); c.globalAlpha = 1; grain(c, .07); }
 const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-function words(c, text, y, size, col, a, font = SERIF, space = 0) {
+function words(c, text, y, size, col, a, font = TITLE, space = 0) { // space is a share of the letter size
+  text = text.toUpperCase();
   c.save(); c.globalAlpha = a; c.textAlign = "center"; c.fillStyle = col; c.shadowColor = "rgba(0,0,0,.85)"; c.shadowBlur = 34;
-  do { c.font = `${size}px ${font}`; c.letterSpacing = space + "px"; size -= 4; } while (c.measureText(text).width > W - 340 && size > 40);
-  c.fillText(text, W / 2 + space / 2, y); c.restore();
+  do { c.font = `${size}px ${font}`; c.letterSpacing = size * space + "px"; size -= 4; } while (c.measureText(text).width > W - 340 && size > 40);
+  c.fillText(text, W / 2 + (size + 4) * space / 2, y); c.restore();
 }
 // The soft backgrounds are painted at half size: a quarter of the work, and the softness suits them.
 function scenery(c, art, t, len) { const v = once("half", () => layer(W / 2, H / 2)), k = v.getContext("2d"); k.setTransform(.5, 0, 0, .5, 0, 0); k.globalAlpha = 1; (ART[art] || ART.house)(k, t, len); c.imageSmoothingQuality = "high"; c.drawImage(v, 0, 0, W, H); }
 // Proper pictures live in art/<name>.jpg. If one isn't there, the drawn scenery stands in.
 const PICS = {};
 async function loadPics(steps) { for (const n of new Set(steps.map(s => s.pic).filter(Boolean))) if (!(n in PICS)) { const i = new Image(); i.crossOrigin = "anonymous"; i.src = `art/${n}.jpg`; PICS[n] = await i.decode().then(() => i, () => null); } }
-function picture(c, i, t) { const k = Math.max(W / i.width, H / i.height) * (1.04 + t * .004), w = i.width * k, h = i.height * k; c.drawImage(i, (W - w) / 2 - t * 2, (H - h) / 2, w, h); snow(c, t, 10, 70); }
+// A picture whose name starts with "in-" is indoors, so no snow falls on it.
+function picture(c, i, t, indoors) { const k = Math.max(W / i.width, H / i.height) * (1.04 + t * .004), w = i.width * k, h = i.height * k; c.drawImage(i, (W - w) / 2 - t * 2, (H - h) / 2, w, h); if (!indoors) snow(c, t, 10, 70); }
 function drawCard(c, card, t) {
-  if (PICS[card.pic]) picture(c, PICS[card.pic], t); else scenery(c, card.art, t, card.len); c.drawImage(edge(), 0, 0);
+  if (PICS[card.pic]) picture(c, PICS[card.pic], t, card.pic.startsWith("in-")); else scenery(c, card.art, t, card.len); c.drawImage(edge(), 0, 0);
   if (!card.title) return grain(c, .13);
-  const a = ease((t - .7) / 1.8), y = 430, gold = once("gold", () => { const g = c.createLinearGradient(0, 290, 0, 450); g.addColorStop(0, "#fff3cf"); g.addColorStop(.55, "#e9c27a"); g.addColorStop(1, "#b98538"); return g; });
-  if (card.sub) words(c, card.sub, y - 178, 50, "#e8d3a6", ease((t - .2) / 1.6), ITAL, 5);
-  words(c, card.title, y, 168, gold, a, SERIF, 4 + t * .25);
-  c.globalAlpha = a * .8; c.fillStyle = "#d8ad62"; const w = 250 * a; c.fillRect(W / 2 - w - 22, y + 70, w, 2); c.fillRect(W / 2 + 22, y + 70, w, 2); c.save(); c.translate(W / 2, y + 71); c.rotate(Math.PI / 4); c.fillRect(-6, -6, 12, 12); c.restore(); c.globalAlpha = 1;
+  const a = ease((t - .7) / 1.8), y = PICS[card.pic] ? 158 : 430, top = y < 200; // proper pictures leave the sky clear for the title
+  if (card.sub) words(c, card.sub, top ? y + 66 : y - 130, top ? 36 : 44, CREAM, ease((t - .2) / 1.6), TEXT, .18);
+  words(c, card.title, y, top ? 92 : 124, CREAM, a, TITLE, .2 + t * .002);
+  if (top) return grain(c, .13);
+  c.globalAlpha = a * .8; c.fillStyle = CREAM; const w = 250 * a; c.fillRect(W / 2 - w - 22, y + 70, w, 2); c.fillRect(W / 2 + 22, y + 70, w, 2); c.save(); c.translate(W / 2, y + 71); c.rotate(Math.PI / 4); c.fillRect(-6, -6, 12, 12); c.restore(); c.globalAlpha = 1;
   grain(c, .13);
 }
 function drawCredits(c, list, t, dur, art = "house") {
   scenery(c, art, t + 12); c.fillStyle = "rgba(2,5,12,.62)"; c.fillRect(0, 0, W, H); c.drawImage(edge(), 0, 0);
   const gap = 104, tall = 330 + list.length * gap, y0 = H - Math.min(1, t / (dur - 2.5)) * (H / 2 + tall / 2);
-  words(c, "The Players", y0 + 120, 120, "#e9c27a", 1, SERIF, 4);
-  list.forEach((p, i) => { const y = y0 + 270 + i * gap; c.textAlign = "right"; c.fillStyle = "#cdbb94"; c.font = `54px ${ITAL}`; c.fillText(p.character || "Themselves", W / 2 - 40, y); c.textAlign = "left"; c.fillStyle = "#fff6e0"; c.font = `58px ${SERIF}`; c.fillText(p.name, W / 2 + 40, y); });
+  words(c, "The Players", y0 + 120, 92, CREAM, 1, TITLE, .2);
+  list.forEach((p, i) => { const y = y0 + 270 + i * gap; c.textAlign = "right"; c.fillStyle = "#cdbb94"; c.font = `50px ${TEXT}`; c.fillText(p.character || "Themselves", W / 2 - 40, y); c.textAlign = "left"; c.fillStyle = "#fff6e0"; c.font = `50px ${TITLE}`; c.fillText(p.name, W / 2 + 40, y); });
   grain(c, .13);
 }
 
@@ -279,9 +282,9 @@ function drawCredits(c, list, t, dur, art = "house") {
 const HOLD = 1.2, TURN = 2.9; // seconds frozen, most seconds of the take used. Plays at 75% speed, or slower if somebody rushed it
 function starTitle(c, s, t) {
   const g = c.createLinearGradient(0, 560, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(8,3,1,.88)"); c.fillStyle = g; c.fillRect(0, 560, W, 520);
-  if (s.bill) words(c, s.bill, 130, 76, "#f3d69a", ease(Math.min(t / .4, (s.len - t) / .3)), ITAL, 8);
+  if (s.bill) words(c, s.bill, 130, 60, CREAM, ease(Math.min(t / .4, (s.len - t) / .3)), TEXT, .3);
   const k = t - s.hit; if (k < 0) return; const gold = once("gold2", () => { const q = c.createLinearGradient(0, -150, 0, 30); q.addColorStop(0, "#fff6d8"); q.addColorStop(.55, "#f0c777"); q.addColorStop(1, "#b98538"); return q; });
-  c.save(); c.translate(W / 2, 960); const z = 1 + .55 * Math.pow(1 - Math.min(1, k / .22), 2); c.scale(z, z); c.globalAlpha = Math.min(1, k / .12); c.textAlign = "center"; c.shadowColor = "#000"; c.shadowBlur = 40; c.fillStyle = gold; let size = 210; do { c.font = `${size}px ${SERIF}`; size -= 6; } while (c.measureText(s.star).width > W - 200 && size > 60); c.fillText(s.star, 0, 0); c.restore();
+  c.save(); c.translate(W / 2, 960); const z = 1 + .55 * Math.pow(1 - Math.min(1, k / .22), 2); c.scale(z, z); c.globalAlpha = Math.min(1, k / .12); c.textAlign = "center"; c.shadowColor = "#000"; c.shadowBlur = 40; c.fillStyle = gold; const who = s.star.toUpperCase(); let size = 170; do { c.font = `${size}px ${TITLE}`; c.letterSpacing = size * .1 + "px"; size -= 6; } while (c.measureText(who).width > W - 200 && size > 60); c.fillText(who, size * .05, 0); c.restore();
   if (k < .35) { c.globalAlpha = .7 * (1 - k / .35); c.fillStyle = "#fff3d0"; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
 }
 // A drum roll under the turn, then a brass chord and a crash on the name.
@@ -337,7 +340,7 @@ function tighten(buf, from, to, lead = .45, tail = .8) {
 
 const TYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d0028,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"];
 async function grab(url) { const r = await fetch(url); if (!r.ok) throw new Error("couldn't fetch a clip (" + r.status + ")"); return r.blob(); }
-const fonts = () => Promise.all([document.fonts.load("100px 'IM Fell English SC'"), document.fonts.load("50px 'IM Fell English'")]).catch(() => {});
+const fonts = () => Promise.all([document.fonts.load("100px 'Film Title'"), document.fonts.load("50px 'Film Text'")]).catch(() => {});
 
 // ctx must be created in the click itself: Safari refuses to start sound any later.
 async function make(plan, say, cancelled = () => false, ctx = new AudioContext()) {
@@ -407,7 +410,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
         age(c); if (s.star) starTitle(c, s, t);
         const gone = Math.min(4.2, s.len); if (s.caption && t < gone) { // the character's name, once, documentary style. Never the actor's
           c.save(); c.globalAlpha = ease(Math.min(t - .3, gone - t) / .8); const g = c.createLinearGradient(0, 760, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.7)"); c.fillStyle = g; c.fillRect(0, 760, W, 320);
-          c.textAlign = "left"; c.shadowColor = "#000"; c.shadowBlur = 18; c.fillStyle = "#f3d69a"; c.font = `104px ${SERIF}`; const [big, small] = s.caption.split("|"); c.fillText(big, 110, small ? 946 : 1000); if (small) { c.fillStyle = "#fff6e0"; c.font = `50px ${ITAL}`; c.fillText(small, 114, 1010); } c.restore();
+          c.textAlign = "left"; c.shadowColor = "#000"; c.shadowBlur = 18; c.fillStyle = CREAM; const [big, small] = s.caption.toUpperCase().split("|"); let size = 72; do { c.font = `${size}px ${TITLE}`; c.letterSpacing = size * .18 + "px"; size -= 4; } while (c.measureText(big).width > W - 220 && size > 36); c.fillText(big, 110, small ? 946 : 1000); if (small) { c.fillStyle = "#fff6e0"; c.font = `40px ${TEXT}`; c.fillText(small, 114, 1010); } c.restore();
         }
       }
       const q = s.kind === "clip" ? .35 : 1, f = Math.min(1, s.cutIn ? 1 : t / q, s.cutOut ? 1 : Math.max(0, s.len - t) / q); if (f < 1) { c.globalAlpha = 1 - Math.max(0, f); c.fillStyle = "#000"; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
