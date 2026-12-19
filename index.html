@@ -216,7 +216,7 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 <section id="v-me" class="wrap hidden"><div id="meBody"></div></section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
-<script src="film.js?v=11"></script>
+<script src="film.js?v=12"></script>
 <script>
 {
 const API="https://orzkuehtrtmqcmrjgmag.supabase.co/functions/v1/film";
@@ -352,8 +352,8 @@ function renderPhone(){
  put("pState",["intro","kit","wrap"].includes(ph)?`<span class="t-h" style="font-size:clamp(60px,20vmin,110px);color:var(--gold)">📺 Read the TV</span>`:"");
 }
 async function set(patch){try{st=await api("studio_set",patch);renderPhone()}catch(e){toast("Couldn't reach the studio: "+e.message)}}
-// Watch-back ends where the saved take will: 0.6s off the end. Same rule as CUT_END in the `film` function.
-const cutAt=d=>d>1.1?d-.6:d;
+// Watch-back ends where the saved take will: 1.2s off the end. Same rule as CUT_END in the `film` function. The film itself runs on if somebody is still talking.
+const cutAt=d=>d>2.2?d-1.2:d*.7;
 const revEnd=()=>blob?cutAt(blob.dur):Infinity;
 $("rev").addEventListener("loadedmetadata",()=>{const d=$("rev").duration;if(blob&&isFinite(d)&&d>0)blob.dur=d});
 $("rev").addEventListener("play",()=>{
@@ -500,7 +500,7 @@ function renderTV(){
  </div>${sc.bigger?`<div class="t-foot"><b>Feeling brave?</b> ${esc(sc.bigger)}</div>`:""}`}
  ${sc.cue?`<div class="t-cue"><div class="t-lab">👂 You've just been told${sc.look?sc.look==="left"?" ⬅":" ➡":""}</div><p>“${esc(sc.cue)}”</p></div>`:""}
  ${beats?`<div class="t-say"><div class="t-lab">🎬 What you'll do</div><ol>${li(beats)}</ol><div class="t-hint">No need to remember it. The TV tells you when. Tap Stop at the end, like always.</div></div>`:`<div class="t-say">${actLine(lines.length?"🎬 First:":"🎬",act.before)}<div class="t-lab">${lines.length?act.before?"💬 Then say":sc.cue?"💬 You say back":"💬 Then say this out loud":"🤫 No words in this one"}</div>${lines.length?lines.map(l=>`<p>“${esc(l)}”</p>`).join(""):act.before||act.after?"":"<p>Just act it out.</p>"}${actLine("🎬 Then:",act.after)}</div>`}
- ${ph==="recording"?`<div class="t-foot" style="text-align:center">${(Date.now()+off-st.phase_at)/1000>48?"<b>Nearly out of time, start wrapping up.</b>":"No rush. Add bits, take pauses, then tap <b>Stop</b>."}</div>`:filming?"":ph==="review"?'<div class="t-next">Watch it on the phone. Love it? Keep it. If not, go again.</div>':'<div class="t-next">Ready to film? Tap Record. You get 3, 2, 1, then go.</div>'}`,filming?"filming":"");
+ ${ph==="recording"?`<div class="t-foot" style="text-align:center">${(Date.now()+off-st.phase_at)/1000>48?"<b>Nearly out of time, start wrapping up.</b>":"No rush. Finished? Hold still for a second, then tap <b>Stop</b>."}</div>`:filming?"":ph==="review"?'<div class="t-next">Watch it on the phone. Love it? Keep it. If not, go again.</div>':'<div class="t-next">Ready to film? Tap Record. You get 3, 2, 1, then go.</div>'}`,filming?"filming":"");
 }
 // The studio is polled, so tick the countdown locally to keep 3, 2, 1 even.
 setInterval(()=>{if((st?.phase==="countdown"||st?.phase==="recording"&&beatsOf(st.scene))&&!$("v-tv").classList.contains("hidden"))renderTV()},100);

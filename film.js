@@ -256,15 +256,27 @@ function words(c, text, y, size, col, a, font = TITLE, space = 0) { // space is 
 // The soft backgrounds are painted at half size: a quarter of the work, and the softness suits them.
 function scenery(c, art, t, len) { const v = once("half", () => layer(W / 2, H / 2)), k = v.getContext("2d"); k.setTransform(.5, 0, 0, .5, 0, 0); k.globalAlpha = 1; (ART[art] || ART.house)(k, t, len); c.imageSmoothingQuality = "high"; c.drawImage(v, 0, 0, W, H); }
 // Proper pictures live in art/<name>.jpg. If one isn't there, the drawn scenery stands in.
-const PICS = {};
-async function loadPics(steps) { for (const n of new Set(steps.map(s => s.pic).filter(Boolean))) if (!(n in PICS)) { const i = new Image(); i.crossOrigin = "anonymous"; i.src = `art/${n}.jpg`; PICS[n] = await i.decode().then(() => i, () => null); } }
+// A card can have several: "village, clock, lane". They share the card's time, so nothing sits still for long.
+const PICS = {}, picList = p => (p || "").split(",").map(x => x.trim()).filter(Boolean), SHOT = 9; // seconds a picture may hold, roughly
+// If there are more shots than pictures, the camera goes in closer on a different part instead of repeating the same view.
+const VIEWS = [[1.04, .5, .5], [1.75, .22, .78], [1.75, .8, .74], [1.45, .5, .85]];
+async function loadPics(steps) { for (const n of new Set(steps.flatMap(s => picList(s.pic)))) if (!(n in PICS)) { const i = new Image(); i.crossOrigin = "anonymous"; i.src = `art/${n}.jpg`; PICS[n] = await i.decode().then(() => i, () => null); } }
 // A picture whose name starts with "in-" is indoors, so no snow falls on it.
-function picture(c, i, t, indoors) { const k = Math.max(W / i.width, H / i.height) * (1.04 + t * .004), w = i.width * k, h = i.height * k; c.drawImage(i, (W - w) / 2 - t * 2, (H - h) / 2, w, h); if (!indoors) snow(c, t, 10, 70); }
+function picture(c, i, t, indoors, view = 0, clock = t) { const [z, x, y] = VIEWS[view % VIEWS.length], k = Math.max(W / i.width, H / i.height) * (z + t * .006), w = i.width * k, h = i.height * k; c.drawImage(i, (W - w) * x - (view ? 0 : t * 2), (H - h) * y, w, h); if (!indoors) snow(c, clock, 10, 70); }
+// Works out which shots a card needs, then fades from one to the next.
+function shots(card) { const have = picList(card.pic).filter(p => PICS[p]); if (!have.length) return []; const n = Math.max(have.length, Math.ceil((card.len || SHOT) / (SHOT + 1.5))); const used = {}; return Array.from({ length: n }, (_, j) => have[Math.floor(j * have.length / n)]).map(p => ({ p, view: (used[p] = (used[p] ?? -1) + 1) })); }
+function slides(c, list, card, t) {
+  const each = (card.len || SHOT) / list.length, j = Math.min(list.length - 1, Math.max(0, Math.floor(t / each))), into = t - j * each, FADE = 1;
+  const one = (q, age) => picture(c, PICS[q.p], age, q.p.startsWith("in-"), q.view, t);
+  if (j && into < FADE) { one(list[j - 1], each + into); c.save(); c.globalAlpha = ease(into / FADE); const v = once("slide", () => layer()), k = v.getContext("2d"); const q = list[j]; picture(k, PICS[q.p], into, q.p.startsWith("in-"), q.view, t); c.drawImage(v, 0, 0); c.restore(); } else one(list[j], into);
+  return each;
+}
 function drawCard(c, card, t) {
-  if (PICS[card.pic]) picture(c, PICS[card.pic], t, card.pic.startsWith("in-")); else scenery(c, card.art, t, card.len); c.drawImage(edge(), 0, 0);
-  if (!card.title) return grain(c, .13);
-  const a = ease((t - .7) / 1.8), y = PICS[card.pic] ? 158 : 430, top = y < 200; // proper pictures leave the sky clear for the title
-  if (card.sub) words(c, card.sub, top ? y + 66 : y - 130, top ? 36 : 44, CREAM, ease((t - .2) / 1.6), TEXT, .18);
+  const list = shots(card), each = list.length ? slides(c, list, card, t) : (scenery(c, card.art, t, card.len), 99); c.drawImage(edge(), 0, 0);
+  const off = list.length > 1 ? 1 - ease((t - each + 1) / .8) : 1; // the title goes before the second picture arrives
+  if (!card.title || off <= 0) return grain(c, .13);
+  const a = ease((t - .7) / 1.8) * off, y = list.length ? 158 : 430, top = y < 200; // proper pictures leave the sky clear for the title
+  if (card.sub) words(c, card.sub, top ? y + 66 : y - 130, top ? 36 : 44, CREAM, ease((t - .2) / 1.6) * off, TEXT, .18);
   words(c, card.title, y, top ? 92 : 124, CREAM, a, TITLE, .2 + t * .002);
   if (top) return grain(c, .13);
   c.globalAlpha = a * .8; c.fillStyle = CREAM; const w = 250 * a; c.fillRect(W / 2 - w - 22, y + 70, w, 2); c.fillRect(W / 2 + 22, y + 70, w, 2); c.save(); c.translate(W / 2, y + 71); c.rotate(Math.PI / 4); c.fillRect(-6, -6, 12, 12); c.restore(); c.globalAlpha = 1;
@@ -338,6 +350,17 @@ function tighten(buf, from, to, lead = .45, tail = .8) {
   return m.silent || b - a < 6 ? [from, to] : [Math.max(from, from + a * .05 - lead), Math.min(to, from + b * .05 + tail)];
 }
 
+// Where a take should stop. The last CUT seconds are somebody reaching for the phone, so they go, unless the person is still talking.
+const CUT = 1.2;
+function stopAt(buf, dur) {
+  const to = dur > CUT + 1 ? dur - CUT : dur * .7, most = Math.max(to, dur - .4); if (!buf) return to;
+  const sr = buf.sampleRate, win = Math.floor(sr * .05), m = measure(buf, 0, to); if (m.silent) return to;
+  const d = buf.getChannelData(m.r > m.l ? 1 : 0), loud = at => { let q = 0; const a = Math.floor(at * sr); for (let k = 0; k < win; k += 2) q += (d[a + k] || 0) ** 2; return Math.sqrt(q / (win / 2)) > m.level * .3; };
+  let end = to, quiet = 0; if (![.05, .1, .15, .2].some(b => loud(to - b))) return to;
+  for (let at = to; at < most && quiet < 3; at += .05) if (loud(at)) { end = at + .05; quiet = 0; } else quiet++;
+  return Math.min(most, end + .15);
+}
+
 const TYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d0028,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"];
 async function grab(url) { const r = await fetch(url); if (!r.ok) throw new Error("couldn't fetch a clip (" + r.status + ")"); return r.blob(); }
 const fonts = () => Promise.all([document.fonts.load("100px 'Film Title'"), document.fonts.load("50px 'Film Text'")]).catch(() => {});
@@ -361,15 +384,16 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
       const s = steps[i]; stop(); say("Collecting the scenes", i / steps.length);
       if (s.kind === "card") for (const v of s.voices) v.audio = await ctx.decodeAudioData(await (await grab(v.url)).arrayBuffer());
       else if (s.url) { s.blob = await grab(s.url); try { s.audio = await ctx.decodeAudioData(await s.blob.arrayBuffer()); } catch { s.audio = null; } }
+      const byHand = s.tuned || s.trim_in > 0; // trimmed by a person: leave it alone
+      if (s.kind === "clip" && !byHand) s.trim_out = stopAt(s.star || s.silent ? null : s.audio, s.audio?.duration || s.duration);
       if (s.snappy && s.audio) [s.trim_in, s.trim_out] = tighten(s.audio, s.trim_in || 0, s.trim_out ?? s.duration);
-      const byHand = s.trim_in > 0 || (s.trim_out != null && s.duration > 1.1 && Math.abs(s.duration - .6 - s.trim_out) > .06); // trimmed by a person: leave it alone
-      if (s.kind === "clip" && !s.snappy && !s.star && !s.silent && !byHand && s.audio) [s.trim_in, s.trim_out] = tighten(s.audio, s.trim_in || 0, s.trim_out ?? s.duration, 4.5, 2.5);
+      if (s.kind === "clip" && !s.snappy && !s.star && !s.silent && !byHand && s.audio) [s.trim_in, s.trim_out] = tighten(s.audio, s.trim_in || 0, s.trim_out ?? s.duration, 4.5, s.after ? 2.5 : .7); // only wait around afterwards if there is something to see
       if (s.kind === "card") { s.lead = s.title ? 1.9 : .6; s.len = Math.max(s.title ? 6 : 3, s.lead + s.voices.reduce((a, v) => a + v.audio.duration + .3, 0) + (s.title ? 1.4 : .7)); }
     }
     await loadPics(steps);
     const last = steps.filter(s => s.kind === "card" && (s.art || s.pic)).pop() || {}; // the credits roll over the last picture
-    steps.push({ kind: "credits", art: last.art || undefined, pic: last.pic || "", len: 7 + plan.credits.length * .9 });
-    for (const s of steps) if (s.kind === "card" && s.art && !ART[s.art] && !PICS[s.pic]) throw new Error(`the picture "${s.art}" hasn't been drawn yet. Tell Claude`);
+    steps.push({ kind: "credits", art: last.art || undefined, pic: picList(last.pic).filter(p => PICS[p]).pop() || "", len: 7 + plan.credits.length * .9 });
+    for (const s of steps) if (s.kind === "card" && s.art && !ART[s.art] && !shots(s).length) throw new Error(`the picture "${s.art}" hasn't been drawn yet. Tell Claude`);
 
     // Straight cuts inside a conversation, gentle fades everywhere else.
     steps.forEach((s, i) => { s.cutIn = s.kind === "clip" && steps[i - 1]?.kind === "clip"; s.cutOut = s.kind === "clip" && steps[i + 1]?.kind === "clip"; if (s.star && !steps[i + 1]?.star) s.cutOut = false; if (!s.star && steps[i - 1]?.star) s.cutIn = false; });
@@ -475,5 +499,5 @@ async function pack(plan, say) {
 <h2>The order</h2><table><tr><th>No.</th><th>What</th><th>What to do</th></tr>${rows.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</table></html>`);
   say("Zipping it up", 1); return zip.generateAsync({ type: "blob", compression: "STORE" });
 }
-return { drawCredits, make, pack, drawCard, measure, tighten };
+return { stopAt, drawCredits, make, pack, drawCard, measure, tighten };
 })();
