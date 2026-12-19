@@ -270,8 +270,8 @@ function drawCard(c, card, t) {
   c.globalAlpha = a * .8; c.fillStyle = CREAM; const w = 250 * a; c.fillRect(W / 2 - w - 22, y + 70, w, 2); c.fillRect(W / 2 + 22, y + 70, w, 2); c.save(); c.translate(W / 2, y + 71); c.rotate(Math.PI / 4); c.fillRect(-6, -6, 12, 12); c.restore(); c.globalAlpha = 1;
   grain(c, .13);
 }
-function drawCredits(c, list, t, dur, art = "house") {
-  scenery(c, art, t + 12); c.fillStyle = "rgba(2,5,12,.62)"; c.fillRect(0, 0, W, H); c.drawImage(edge(), 0, 0);
+function drawCredits(c, list, t, dur, art = "house", pic = "") {
+  if (PICS[pic]) picture(c, PICS[pic], t, pic.startsWith("in-")); else scenery(c, art, t + 12); c.fillStyle = "rgba(2,5,12,.62)"; c.fillRect(0, 0, W, H); c.drawImage(edge(), 0, 0);
   const gap = 104, tall = 330 + list.length * gap, y0 = H - Math.min(1, t / (dur - 2.5)) * (H / 2 + tall / 2);
   words(c, "The Players", y0 + 120, 92, CREAM, 1, TITLE, .2);
   list.forEach((p, i) => { const y = y0 + 270 + i * gap; c.textAlign = "right"; c.fillStyle = "#cdbb94"; c.font = `50px ${TEXT}`; c.fillText(p.character || "Themselves", W / 2 - 40, y); c.textAlign = "left"; c.fillStyle = "#fff6e0"; c.font = `50px ${TITLE}`; c.fillText(p.name, W / 2 + 40, y); });
@@ -367,8 +367,8 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
       if (s.kind === "card") { s.lead = s.title ? 1.9 : .6; s.len = Math.max(s.title ? 6 : 3, s.lead + s.voices.reduce((a, v) => a + v.audio.duration + .3, 0) + (s.title ? 1.4 : .7)); }
     }
     await loadPics(steps);
-    const ending = steps.filter(s => s.kind === "card" && s.art).pop()?.art; // the credits roll over the last picture
-    steps.push({ kind: "credits", art: ending, len: 7 + plan.credits.length * .9 });
+    const last = steps.filter(s => s.kind === "card" && (s.art || s.pic)).pop() || {}; // the credits roll over the last picture
+    steps.push({ kind: "credits", art: last.art || undefined, pic: last.pic || "", len: 7 + plan.credits.length * .9 });
     for (const s of steps) if (s.kind === "card" && s.art && !ART[s.art] && !PICS[s.pic]) throw new Error(`the picture "${s.art}" hasn't been drawn yet. Tell Claude`);
 
     // Straight cuts inside a conversation, gentle fades everywhere else.
@@ -403,7 +403,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
       if (!cur) { c.fillStyle = "#000"; c.fillRect(0, 0, W, H); return; }
       const s = cur, t = s.kind === "clip" && !s.star ? Math.max(0, s.v.currentTime - s.in) : (performance.now() - t0) / 1000;
       if (s.kind === "card") drawCard(c, s, t);
-      else if (s.kind === "credits") drawCredits(c, plan.credits, t, s.len, s.art);
+      else if (s.kind === "credits") drawCredits(c, plan.credits, t, s.len, s.art, s.pic);
       else {
         const v = s.v, vw = v.videoWidth, vh = v.videoHeight; if (!vw && s.cutOut) return; c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
         if (vw) { const k = (vw >= vh ? Math.max : Math.min)(W / vw, H / vh), z = s.star ? 1 + t * .02 : 1, w = vw * k * z, h = vh * k * z; c.drawImage(v, (W - w) / 2, (H - h) / 2, w, h); }
