@@ -292,7 +292,8 @@ function drawCredits(c, list, t, dur, art = "house", pic = "") {
 // STARRING: a slowed-down turn to the camera, then a freeze and the character's name slamming in. Marked by a caption that starts with *.
 // The TV asks for hide (0.8s), reveal (2.4s), pose (2.2s), and people run a little behind it, so the pose is safely in place by POSE.
 const POSE = 5; // the freeze lands here, or at the end of a shorter take
-const HOLD = 1.2, TURN = 3.5; // seconds frozen, most seconds of the take used. Plays at 75% speed, or slower if somebody rushed it
+const HOLD = 1.2, TURN = 3.5, HIT = TURN / .75, SLOT = HIT + HOLD; // every turn lasts the same time, because music/star-<people>.mp3 is written to it
+// HOLD and TURN: seconds frozen, most seconds of the take used. Plays at 75% speed, or slower if somebody rushed it
 function starTitle(c, s, t) {
   const g = c.createLinearGradient(0, 560, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(8,3,1,.88)"); c.fillStyle = g; c.fillRect(0, 560, W, 520);
   if (s.bill) words(c, s.bill, 130, 60, CREAM, ease(Math.min(t / .4, (s.len - t) / .3)), TEXT, .3);
@@ -391,7 +392,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
   for (const s of steps) if (s.kind === "clip" && s.caption === "-") { s.caption = ""; s.silent = true; } // a scene with no words: keep all of it
   delete memo.air; const stars = steps.filter(s => s.kind === "clip" && s.caption?.startsWith("*"));
   stars.forEach((s, i) => { s.star = s.caption.slice(1).trim(); s.caption = ""; s.snappy = false; s.bill = i === 0 ? "Starring" : i === stars.length - 1 ? "and" : ""; s.no = i; });
-  const starTime = (s, a, b) => { const end = s.tuned ? b : Math.min(b, a + POSE), w = Math.min(end - a, TURN); a = end - w; s.slow = w < 2.2 ? Math.max(.5, .75 * w / 2.2) : .75; s.in = a; s.outAt = a + w; s.hit = w / s.slow; s.len = Math.max(s.hit + HOLD, 4); };
+  const starTime = (s, a, b) => { const end = s.tuned ? b : Math.min(b, a + POSE), w = Math.min(end - a, TURN); a = end - w; s.slow = w < 2.2 ? Math.max(.5, .75 * w / 2.2) : .75; s.in = a; s.outAt = a + w; s.hit = HIT; s.len = SLOT; };
   let lock = null, rec = null, tick = null;
   try {
     for (let i = 0; i < steps.length; i++) {
@@ -405,6 +406,8 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
       if (s.kind === "card") { s.lead = s.title ? 1.9 : .6; s.len = Math.max(s.title ? 6 : 3, s.lead + s.voices.reduce((a, v) => a + v.audio.duration + .3, 0) + (s.title ? 1.4 : .7)); }
     }
     await loadPics(steps);
+    let tune = null, tuneAt = 0; // one piece for the whole curtain call, with a name on the first beat of every phrase
+    if (stars.length) try { tune = await ctx.decodeAudioData(await (await grab(`music/star-${stars.length}.mp3`)).arrayBuffer()); } catch { /* the swell below stands in */ }
     const last = steps.filter(s => s.kind === "card" && (s.art || s.pic)).pop() || {}; // the credits roll over the last picture
     steps.push({ kind: "credits", art: last.art || undefined, pic: picList(last.pic).filter(p => PICS[p]).pop() || "", len: 7 + plan.credits.length * .9 });
     for (const s of steps) if (s.kind === "card" && s.art && !ART[s.art] && !shots(s).length) throw new Error(`the picture "${s.art}" hasn't been drawn yet. Tell Claude`);
@@ -464,12 +467,12 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
     let done = 0;
     for (let i = 0; i < steps.length; i++) {
       const s = steps[i], next = steps.slice(i + 1).find(x => x.kind === "clip"); await prep(s);
-      if (s.kind === "clip") { await Promise.race([s.v.play(), wait(5000).then(() => { throw new Error(`${s.name}'s clip wouldn't play`); })]); if (s.star) { fanfare(ctx, limit, ctx.currentTime, s.hit, s.no, stars.length, music.hall); music.level(0, .15); } else { if (s.src) s.src.start(ctx.currentTime, s.v.currentTime); s.vol.gain.setTargetAtTime(1, ctx.currentTime, .05); music.level(.1, .6); } }
+      if (s.kind === "clip") { await Promise.race([s.v.play(), wait(5000).then(() => { throw new Error(`${s.name}'s clip wouldn't play`); })]); if (s.star) { if (!tune) fanfare(ctx, limit, ctx.currentTime, s.hit, s.no, stars.length, music.hall); else if (!s.no) { const n = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = .55; n.buffer = tune; n.connect(g).connect(limit); tuneAt = ctx.currentTime + .03; n.start(tuneAt); } music.level(0, .15); } else { if (s.src) s.src.start(ctx.currentTime, s.v.currentTime); s.vol.gain.setTargetAtTime(1, ctx.currentTime, .05); music.level(.1, .6); } }
       else if (s.voices) { let at = ctx.currentTime + s.lead; for (const v of s.voices) { // one narrator after the other; only he gets the echo
         const n = ctx.createBufferSource(), g = ctx.createGain(), m = measure(v.audio, 0, v.audio.duration); n.buffer = v.audio; g.gain.value = m.gain || 1; n.connect(g); g.connect(limit);
         if (v.who !== "her") { const room = ctx.createGain(); room.gain.value = .2; g.connect(room).connect(music.hall); } n.start(at); at += v.audio.duration + .3; } }
       if (s.kind !== "clip") music.level(s.kind === "credits" ? 1 : .6, .9);
-      t0 = performance.now(); cur = s; if (next) prep(next).catch(() => { next.v = null; });
+      t0 = performance.now(); if (s.star && tune) t0 -= (ctx.currentTime - tuneAt - s.no * SLOT) * 1000; cur = s; // the picture keeps time with the tune if (next) prep(next).catch(() => { next.v = null; });
       const began = performance.now(); let fading = false;
       for (;;) {
         stop(); const t = s.kind === "clip" && !s.star ? s.v.currentTime - s.in : (performance.now() - t0) / 1000; if (s.star && s.v.currentTime >= s.outAt) s.v.pause();
