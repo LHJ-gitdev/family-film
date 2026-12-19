@@ -300,14 +300,27 @@ function starTitle(c, s, t) {
   c.save(); c.translate(W / 2, 960); const z = 1 + .55 * Math.pow(1 - Math.min(1, k / .22), 2); c.scale(z, z); c.globalAlpha = Math.min(1, k / .12); c.textAlign = "center"; c.shadowColor = "#000"; c.shadowBlur = 40; c.fillStyle = gold; const who = s.star.toUpperCase(); let size = 170; do { c.font = `${size}px ${TITLE}`; c.letterSpacing = size * .1 + "px"; size -= 6; } while (c.measureText(who).width > W - 200 && size > 60); c.fillText(who, size * .05, 0); c.restore();
   if (k < .35) { c.globalAlpha = .7 * (1 - k / .35); c.fillStyle = "#fff3d0"; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
 }
-// A drum roll under the turn, then a brass chord and a crash on the name.
-function fanfare(ctx, master, at, hit, i) {
-  const out = ctx.createGain(); out.gain.value = .5; out.connect(master);
-  const nb = once("crash", () => { const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0); for (let j = 0; j < d.length; j++) d[j] = Math.random() * 2 - 1; return b; });
-  const boom = (q, v) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(120, q); o.frequency.exponentialRampToValueAtTime(48, q + .2); g.gain.setValueAtTime(v, q); g.gain.exponentialRampToValueAtTime(.0001, q + .5); o.connect(g).connect(out); o.start(q); o.stop(q + .55); };
-  for (let q = 0; q < hit - .05; q += .115) boom(at + q, .05 + .16 * q / hit); boom(at + hit, .6);
-  const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain(); n.buffer = nb; nf.type = "highpass"; nf.frequency.value = 4200; ng.gain.setValueAtTime(.13, at + hit); ng.gain.exponentialRampToValueAtTime(.0001, at + hit + 1.6); n.connect(nf).connect(ng).connect(out); n.start(at + hit); n.stop(at + hit + 1.8);
-  const root = [50, 55, 57, 62][i % 4]; for (const m of [0, 7, 12, 16, 19, 24]) for (const d of [-6, 6]) { const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = "sawtooth"; o.frequency.value = 440 * 2 ** ((root + m - 69) / 12); o.detune.value = d; f.type = "lowpass"; f.frequency.setValueAtTime(700, at + hit); f.frequency.linearRampToValueAtTime(2600, at + hit + .1); f.frequency.linearRampToValueAtTime(900, at + hit + 1.1); g.gain.setValueAtTime(0, at + hit); g.gain.linearRampToValueAtTime(.032, at + hit + .03); g.gain.setValueAtTime(.032, at + hit + .6); g.gain.linearRampToValueAtTime(0, at + hit + 1.25); o.connect(f).connect(g).connect(out); o.start(at + hit); o.stop(at + hit + 1.3); }
+// The music for a STARRING turn: strings and horns swell under the slow motion, then open out on the name and ring on into the next person.
+// The chords climb from turn to turn and come home on the last one, so it plays as one piece, like film titles.
+function fanfare(ctx, master, at, hit, i, total = 4, hall = null) {
+  const end = i === total - 1, K = [[38, 50, 57, 62, 66, 69], [35, 50, 54, 59, 66, 71], [43, 50, 55, 59, 67, 71], [45, 52, 57, 61, 69, 73], [42, 50, 57, 62, 69, 74], [43, 55, 59, 62, 71, 74]];
+  const chord = k => k === total - 1 ? [38, 50, 57, 62, 66, 69, 74, 78, 81] : k === total - 2 && total > 2 ? [45, 52, 57, 61, 64, 69, 73] : K[k % K.length], hz = m => 440 * 2 ** ((m - 69) / 12);
+  const out = ctx.createGain(); out.gain.value = .8; out.connect(master); if (hall) { const send = ctx.createGain(); send.gain.value = .75; out.connect(send).connect(hall); }
+  const pan = (n, p) => { const q = ctx.createStereoPanner(); q.pan.value = p; n.connect(q).connect(out); };
+  // one section of strings or horns holding a note: quiet to loud, dark to bright
+  const voice = (m, a, peak, b, vol, dark, bright, p, kind = "sawtooth") => { const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = "lowpass"; f.Q.value = .3; f.frequency.setValueAtTime(dark, a); f.frequency.exponentialRampToValueAtTime(bright, peak); f.frequency.exponentialRampToValueAtTime(dark, b);
+    g.gain.setValueAtTime(0, a); if (peak - a > 1) g.gain.linearRampToValueAtTime(vol * .4, a + (peak - a) * .55); g.gain.linearRampToValueAtTime(vol, peak); g.gain.setTargetAtTime(0, peak + (b - peak) * .35, (b - peak) * .22); f.connect(g); pan(g, p);
+    for (const d of [-9, -3, 4, 10]) { const o = ctx.createOscillator(), v = ctx.createOscillator(), vg = ctx.createGain(); o.type = kind; o.frequency.value = hz(m); o.detune.value = d; v.frequency.value = 4.6 + d * .05; vg.gain.value = 5; v.connect(vg).connect(o.detune); o.connect(f); o.start(a); v.start(a); o.stop(b + .1); v.stop(b + .1); } };
+  const name = at + hit, ring = end ? 4.2 : 2.6, now = chord(i), under = i ? chord(i - 1) : [38, 45, 50, 57, 62, 64];
+  under.slice(0, 6).forEach((m, j) => voice(m, at + .02, name - .05, name + .5, .034 + .008 * (j < 2), 280, 1700, (j - 2.5) * .22)); // the swell
+  now.forEach((m, j) => voice(m, name - .3, name + .12, name + ring, j < 2 ? .062 : .046, 500, end ? 3400 : 2600, (j - now.length / 2) * .18)); // the name
+  [now[2], now[3]].forEach((m, j) => voice(m, name - .05, name + .16, name + ring * .8, .085, 350, 1300, j ? .25 : -.25, "triangle")); // horns
+  // a breath of cymbal that rises in, and one deep soft drum
+  const nb = once("air", () => { const b = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate), d = b.getChannelData(0); for (let j = 0; j < d.length; j++) d[j] = Math.random() * 2 - 1; return b; });
+  const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain(), up = Math.min(1.8, hit * .5); n.buffer = nb; n.loop = true; nf.type = "bandpass"; nf.frequency.value = 6500; nf.Q.value = .5; ng.gain.setValueAtTime(.0001, name - up); ng.gain.exponentialRampToValueAtTime(.05, name); ng.gain.exponentialRampToValueAtTime(.0001, name + ring * .8); n.connect(nf).connect(ng).connect(out); n.start(name - up); n.stop(name + ring);
+  const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(78, name); o.frequency.exponentialRampToValueAtTime(37, name + .5); g.gain.setValueAtTime(.0001, name - .01); g.gain.exponentialRampToValueAtTime(end ? .26 : .19, name + .06); g.gain.exponentialRampToValueAtTime(.0001, name + 1.7); o.connect(g).connect(out); o.start(name - .01); o.stop(name + 1.8);
+  // a little sparkle from the music box in the score
+  now.slice(-3).forEach((m, j) => { const s = ctx.createOscillator(), q = ctx.createGain(), w = name + .06 + j * .09; s.frequency.value = hz(m + 12); q.gain.setValueAtTime(0, w); q.gain.linearRampToValueAtTime(.02, w + .008); q.gain.exponentialRampToValueAtTime(.0001, w + 2); s.connect(q).connect(out); s.start(w); s.stop(w + 2.1); });
 }
 
 /* ---------- Sound ---------- */
@@ -376,7 +389,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
   const stop = () => { if (cancelled()) throw new Error("stopped"); };
   const steps = plan.steps.map(s => ({ ...s })), report = [];
   for (const s of steps) if (s.kind === "clip" && s.caption === "-") { s.caption = ""; s.silent = true; } // a scene with no words: keep all of it
-  delete memo.crash; const stars = steps.filter(s => s.kind === "clip" && s.caption?.startsWith("*"));
+  delete memo.air; const stars = steps.filter(s => s.kind === "clip" && s.caption?.startsWith("*"));
   stars.forEach((s, i) => { s.star = s.caption.slice(1).trim(); s.caption = ""; s.snappy = false; s.bill = i === 0 ? "Starring" : i === stars.length - 1 ? "and" : ""; s.no = i; });
   const starTime = (s, a, b) => { const end = s.tuned ? b : Math.min(b, a + POSE), w = Math.min(end - a, TURN); a = end - w; s.slow = w < 2.2 ? Math.max(.5, .75 * w / 2.2) : .75; s.in = a; s.outAt = a + w; s.hit = w / s.slow; s.len = Math.max(s.hit + HOLD, 4); };
   let lock = null, rec = null, tick = null;
@@ -451,7 +464,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
     let done = 0;
     for (let i = 0; i < steps.length; i++) {
       const s = steps[i], next = steps.slice(i + 1).find(x => x.kind === "clip"); await prep(s);
-      if (s.kind === "clip") { await Promise.race([s.v.play(), wait(5000).then(() => { throw new Error(`${s.name}'s clip wouldn't play`); })]); if (s.star) { fanfare(ctx, limit, ctx.currentTime, s.hit, s.no); music.level(0, .15); } else { if (s.src) s.src.start(ctx.currentTime, s.v.currentTime); s.vol.gain.setTargetAtTime(1, ctx.currentTime, .05); music.level(.1, .6); } }
+      if (s.kind === "clip") { await Promise.race([s.v.play(), wait(5000).then(() => { throw new Error(`${s.name}'s clip wouldn't play`); })]); if (s.star) { fanfare(ctx, limit, ctx.currentTime, s.hit, s.no, stars.length, music.hall); music.level(0, .15); } else { if (s.src) s.src.start(ctx.currentTime, s.v.currentTime); s.vol.gain.setTargetAtTime(1, ctx.currentTime, .05); music.level(.1, .6); } }
       else if (s.voices) { let at = ctx.currentTime + s.lead; for (const v of s.voices) { // one narrator after the other; only he gets the echo
         const n = ctx.createBufferSource(), g = ctx.createGain(), m = measure(v.audio, 0, v.audio.duration); n.buffer = v.audio; g.gain.value = m.gain || 1; n.connect(g); g.connect(limit);
         if (v.who !== "her") { const room = ctx.createGain(); room.gain.value = .2; g.connect(room).connect(music.hall); } n.start(at); at += v.audio.duration + .3; } }
