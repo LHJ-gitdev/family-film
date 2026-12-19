@@ -194,7 +194,7 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 <div class="card" style="margin-top:14px;border-color:var(--gold)"><h2 style="font-size:38px;color:var(--gold)">Make the film</h2>
 <p>One tap joins every scene in story order, with picture cards, the narrator, names and credits, and evens out the sound. You get one finished video. It takes about as long as the film lasts, and nothing is shown or played while it works, so no spoilers.</p>
 <button class="gold big" id="mGo" style="width:100%">🎬 Make the film</button>
-<p id="mNote" class="mute">Use Chrome or Arc on the MacBook, plugged in. Keep this tab open and in front.</p></div>
+<p id="mNote" class="mute">Use Chrome or Arc on the MacBook, plugged in. Keep this tab open and in front.<br>Film maker version 13</p></div>
 <details class="card" style="margin-top:14px"><summary style="font-weight:800;cursor:pointer;min-height:32px">Change a scene, or get the separate pieces (spoilers!)</summary>
 <p class="mute">Each person's newest kept take is used unless you star another. Tap a take to trim it.</p>
 <div class="row"><button id="eAll">▶ Play scenes in order</button><button id="eDl">Download the pieces (zip)</button><button id="eRef">Refresh</button></div>
@@ -216,7 +216,7 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 <section id="v-me" class="wrap hidden"><div id="meBody"></div></section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
-<script src="film.js?v=12"></script>
+<script src="film.js?v=13"></script>
 <script>
 {
 const API="https://orzkuehtrtmqcmrjgmag.supabase.co/functions/v1/film";
@@ -584,7 +584,7 @@ $("mGo").onclick=makeFilm;
 $("mk").addEventListener("click",e=>{const id=e.target.closest("button")?.id;
  if(id==="mkCopy")navigator.clipboard.writeText(location.href).then(()=>e.target.textContent="✓ Copied. Now paste it in Chrome",()=>toast("Copy the address from the top of the window"));
  if(id==="mkHalt")mkStop=true;if(id==="mkX")$("mk").classList.add("hidden");if(id==="mkGo")makeFilm();if(id==="mkMute")makeFilm(true);
- if(id==="mkDl")save(made.blob,"Family film."+made.ext);
+ if(id==="mkDl")save(made.blob,"Family film "+new Date().toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}).replace(/[,:]/g,c=>c===":"?".":"")+"."+made.ext);
  if(id==="mkPlay"){const v=$("mkV");v.src=URL.createObjectURL(made.blob);v.classList.remove("hidden");$("mk").requestFullscreen?.().catch(()=>{});v.play().catch(()=>{})}
 });
 $("mkV").onended=()=>{document.fullscreenElement&&document.exitFullscreen();$("mkV").classList.add("hidden")};
