@@ -540,7 +540,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
 
     await prep(steps.find(s => s.kind === "clip") || {});
     const stream = new MediaStream([...cv.captureStream(FPS).getVideoTracks(), ...out.stream.getAudioTracks()]), parts = [];
-    draw(); rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 12e6, audioBitsPerSecond: 192e3, videoKeyFrameIntervalDuration: 1000 }); // a keyframe every second, where the browser allows it, so skipping is quick rec.ondataavailable = e => e.data.size && parts.push(e.data);
+    draw(); rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 12e6, audioBitsPerSecond: 192e3 }); rec.ondataavailable = e => e.data.size && parts.push(e.data);
     const ended = new Promise((r, x) => { rec.onstop = r; rec.onerror = e => x(e.error || new Error("recorder failed")); }); rec.start(1000);
 
     let done = 0;
@@ -568,7 +568,8 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
     }
     cur = null; await wait(400); rec.stop(); await ended;
     let blob = new Blob(parts, { type: type.split(";")[0] });
-    if (type.includes("mp4")) { say("Adding the index so it skips smoothly", 1, 0); try { const fixed = defragMP4(await blob.arrayBuffer()); if (fixed && fixed.length > blob.size * .98) blob = new Blob([fixed], { type: "video/mp4" }); else console.warn("index rebuild skipped", fixed?.length, blob.size); // never hand back something smaller than what was recorded } catch (e) { console.warn("index not added", e); } }
+    if (blob.size < total * 20000) throw new Error(`the recording came out empty (${Math.round(blob.size / 1000)} KB, ${parts.length} pieces). Tell Claude this exact message`); // 12 Mbps should give about 1.5 MB a second
+    if (type.includes("mp4")) { say("Adding the index so it skips smoothly", 1, 0); try { const fixed = defragMP4(await blob.arrayBuffer()); if (fixed && fixed.length > blob.size * .98) blob = new Blob([fixed], { type: "video/mp4" }); else console.warn("index rebuild skipped", fixed?.length, blob.size); /* never hand back something smaller than what was recorded */ } catch (e) { console.warn("index not added", e); } }
     return { blob, ext: type.includes("mp4") ? "mp4" : "webm", report, seconds: total };
   } finally {
     tick?.terminate(); if (rec && rec.state !== "inactive") rec.stop(); steps.forEach(s => { s.v?.pause?.(); s.v?.remove?.(); }); lock?.release?.().catch(() => {}); ctx.close().catch(() => {});
