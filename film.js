@@ -568,7 +568,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
     }
     cur = null; await wait(400); rec.stop(); await ended;
     let blob = new Blob(parts, { type: type.split(";")[0] });
-    if (type.includes("mp4")) { say("Adding the index so it skips smoothly", 1, 0); try { const fixed = defragMP4(await blob.arrayBuffer()); if (fixed) blob = new Blob([fixed], { type: "video/mp4" }); } catch (e) { console.warn("index not added", e); } }
+    if (type.includes("mp4")) { say("Adding the index so it skips smoothly", 1, 0); try { const fixed = defragMP4(await blob.arrayBuffer()); if (fixed && fixed.length > blob.size * .98) blob = new Blob([fixed], { type: "video/mp4" }); else console.warn("index rebuild skipped", fixed?.length, blob.size); // never hand back something smaller than what was recorded } catch (e) { console.warn("index not added", e); } }
     return { blob, ext: type.includes("mp4") ? "mp4" : "webm", report, seconds: total };
   } finally {
     tick?.terminate(); if (rec && rec.state !== "inactive") rec.stop(); steps.forEach(s => { s.v?.pause?.(); s.v?.remove?.(); }); lock?.release?.().catch(() => {}); ctx.close().catch(() => {});
