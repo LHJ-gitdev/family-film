@@ -441,7 +441,7 @@ function defragMP4(buf) {
     const minf = path(T.box, "mdia", "minf"), mdia = one(T.box, "mdia");
     const minfKids = kids(minf.a, minf.b).map(k => k.t === "stbl" ? stbl : raw(k));
     const mdiaKids = kids(mdia.a, mdia.b).map(k => k.t === "minf" ? box("minf", ...minfKids) : k.t === "mdhd" ? withDur(k, 16, 24, total) : raw(k));
-    const trakKids = kids(T.box.a, T.box.b).filter(k => k.t !== "edts").map(k => k.t === "mdia" ? box("mdia", ...mdiaKids) : k.t === "tkhd" ? withDur(k, 20, 28, md) : raw(k));
+    const trakKids = kids(T.box.a, T.box.b).map(k => k.t === "mdia" ? box("mdia", ...mdiaKids) : k.t === "tkhd" ? withDur(k, 20, 28, md) : raw(k));
     return box("trak", ...trakKids);
   });
   const moovOf = offsets => { movieDur = 0; const traks = build(offsets); const keep = kids(moov.a, moov.b).filter(k => !["trak", "mvex", "mvhd"].includes(k.t)).map(raw); return box("moov", withDur(mvhd, 16, 24, movieDur), ...traks, ...keep); };
