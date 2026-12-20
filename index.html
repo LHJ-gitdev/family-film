@@ -54,6 +54,10 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 #pStage{position:relative;flex:1;min-height:0;background:#000;border-radius:14px;overflow:hidden}
 #cam,#rev{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 #cam{transform:scaleX(-1)}
+#pPlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;font-size:30px;min-height:90px;padding:10px 34px}
+#pPeople .nm.ex{grid-column:1/-1;background:#3b6fd6;border-color:#8fb2ff;color:#fff}
+#pPeople .nm.ex.been{background:#1c6b48;border-color:#4fd18b}
+.nm.ex small{display:block;font-family:Figtree,system-ui,sans-serif;font-size:.36em;font-weight:600;letter-spacing:0;margin-top:4px;opacity:.85}
 #pTurn{position:absolute;left:8px;right:8px;top:8px;background:var(--gold);color:#1b1300;font-weight:800;border-radius:10px;padding:8px 12px;text-align:center}
 #pSheet{position:absolute;inset:0;background:var(--bg);overflow:auto;padding:12px}
 #pSide{flex:none;display:flex;flex-direction:column;gap:8px}
@@ -118,9 +122,9 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 .big{font-size:22px;min-height:72px;flex:1}
 </style>
 <section id="v-phone" class="hidden">
-<div id="pStage"><video id="cam" playsinline autoplay muted></video><video id="rev" class="hidden" playsinline controls></video>
+<div id="pStage"><video id="cam" playsinline autoplay muted></video><video id="rev" class="hidden" playsinline controls></video><button id="pPlay" class="gold hidden">▶ Watch it back</button>
 <div id="pTurn" class="hidden">Turn the phone sideways for a widescreen film</div>
-<div id="pSheet"><h1 id="pTitle">Choose your name</h1><button id="pTest" style="align-self:center">🎤 Sound check</button><div id="pPeople" class="grid"></div><div id="pKey"><span><i style="background:var(--gold)"></i>Awaiting their masterpiece</span><span><i style="background:#4fd18b"></i>Masterpiece complete</span></div><div id="pScenes" class="row" style="margin-top:12px"></div><p id="pNote" class="mute" style="font-size:14px">Keep this screen on. Only kept takes are saved; they upload in the background.</p></div></div>
+<div id="pSheet"><h1 id="pTitle">Choose your name</h1><div id="pPeople" class="grid"></div><div id="pKey"><span><i style="background:var(--gold)"></i>Awaiting their masterpiece</span><span><i style="background:#4fd18b"></i>Masterpiece complete</span></div><div id="pScenes" class="row" style="margin-top:12px"></div><p id="pNote" class="mute" style="font-size:14px">Keep this screen on. Only kept takes are saved; they upload in the background.</p></div></div>
 <div id="pSide"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><strong id="pWho">Pick who's on set</strong><span id="pNav"><button id="pBack" aria-label="Back one step">‹ Back</button><button id="pNames" aria-label="Back to the names">Names</button><button id="pMenu" aria-label="Menu">☰</button></span></div>
 <span id="pUp" class="mute" style="font-size:14px"></span>
 <div id="pState"></div>
@@ -170,6 +174,9 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 .t-num{animation:pop .9s ease-out}
 @keyframes pop{0%{transform:scale(1.7);opacity:0}25%{transform:scale(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){.t-num{animation:none}}
+.t-ex{font-size:2.1em;font-weight:700;color:#8fb2ff;border:.12em dashed #8fb2ff;border-radius:.6em;padding:.3em .7em;margin:.35em 0;line-height:1.25}
+.t-say .t-ex{color:#2f5fc4;border-color:#2f5fc4}
+.t-exbar{background:#3b6fd6;color:#fff;font-weight:800;font-size:2.4em;padding:.35em .8em;border-radius:.5em;text-align:center}
 #tvStatus{position:fixed;top:12px;right:16px;font-size:16px}
 </style>
 <section id="v-tv" class="hidden"><div id="tvBody"></div><div id="tvStatus" class="mute"></div></section>
@@ -233,10 +240,36 @@ async function api(action,body={}){
  const j=await r.json().catch(()=>({error:"bad reply"}));
  if(!r.ok)throw new Error(j.error||("HTTP "+r.status));
  if(j.now)off=j.now-Date.now();
- return j;
+ return /^studio_/.test(action)?exFix(j):j;
 }
 const show=v=>{document.body.classList.toggle("phone",v==="phone");["start","phone","tv","edit","me"].forEach(x=>$("v-"+x).classList.toggle("hidden",x!==v))};
 const setMode=m=>{hp.set("m",m);hp.set("c",code);location.hash=hp.toString();boot()};
+
+
+/* ---------- EXAMPLE ----------
+ A pretend turn for showing everyone how it works. It lives only in this page: the server just syncs which screen
+ we're on, nothing is uploaded when "Keep it" is tapped, and it never reaches the film. Nothing in it is from the story. */
+const EX="__example";
+const EX_SPOON="A spoon | Barry never goes anywhere without his tasting spoon | a fork, a pen or a teaspoon";
+const EX_SHOTS=[
+ {n:1,feel:"Barry has just tasted the worst ice cream of his life. He is trying very hard to stay polite.",props:[EX_SPOON],lines:["Interesting. Very… interesting. Who made this?"],do:{after:"Slowly put the spoon down, as if it might bite you"},bigger:"Pull the face of someone who has just licked a battery."},
+ {n:2,feel:"A reporter is asking Barry about his famous strictness. He is proud of it, and a little grumpy.",props:"None",cue:"Barry, they say you've never given anyone a gold medal.",look:"right",to:"A reporter",lines:["And I never will. Unless it's perfect."]},
+ {n:3,props:[EX_SPOON],do:[{s:0.8,say:"Hold the spoon up like a trophy"},{s:2.4,say:"Slowly lower it"},{s:2.2,say:"Look straight down the camera. Hold it!"}]}
+];
+const EX_CARD={character:"Barry Fizzwick",about:"The world's strictest ice-cream judge. He has tasted eleven thousand scoops and liked four of them.",prompts:["Takes ice cream as seriously as a brain surgeon","Almost never smiles. Almost"],costume:["A tie | Judges dress smartly, even on a hot day | a scarf knotted like a tie"]};
+const EX_WHO={role:EX,name:"Liam",total:3,done:0};
+let exDone=new Set(),exComplete=false;
+try{exComplete=localStorage.getItem("ffex")==="1"}catch(e){}
+// Fill in the example's scenes and card locally, because the server knows nothing about it.
+function exFix(j){
+ if(j&&j.person===EX){
+  j.list=EX_SHOTS.map(x=>({n:x.n,done:exDone.has(x.n)}));
+  j.card=EX_CARD;j.kit=EX_SHOTS.map((x,i)=>({scene:i+1,props:x.props}));
+  j.scene=EX_SHOTS.find(x=>x.n===j.shot)||null;
+ }
+ return j;
+}
+const onSet=()=>st.person===EX?EX_WHO:st.cast.find(c=>c.role===st.person);
 
 /* ---------- PHONE ---------- */
 let menuOpen=false,st=null,stream=null,rec=null,chunks=[],recStart=0,blob=null,mime="",busy=false,queue=[],autoStop=0;
@@ -280,27 +313,6 @@ async function soundIn(b){
  }catch(e){}
  return{ok:n===0?false:peak===null?null:peak>.004,n,peak};
 }
-// A three second test that uses the same recording path as a real take, then plays it back.
-async function soundCheck(){
- if(busy)return;busy=true;const btn=$("pTest"),say=t=>{btn.textContent=t};let bad="";
- try{
-  for(const go of[1,2]){
-   say("🎤 Getting ready…");
-   if(!await micReady()){bad="The iPhone isn't giving the app a microphone.";micBad=true;continue}
-   const m=pickMime(),parts=[],q=new MediaRecorder(stream,m?{mimeType:m,videoBitsPerSecond:BPS}:{videoBitsPerSecond:BPS});
-   q.ondataavailable=e=>e.data.size&&parts.push(e.data);const end=new Promise(r=>q.onstop=r);q.start(1000);
-   for(const k of[3,2,1]){say(`🗣 Talk now… ${k}`);await new Promise(r=>setTimeout(r,1000))}
-   q.stop();await end;say("Checking…");
-   const b=new Blob(parts,{type:q.mimeType||m||"video/mp4"}),x=await soundIn(b),t=stream.getAudioTracks()[0];
-   if(x.ok===false){bad=x.n===0?"The recording has no sound in it.":"The recording is silent.";micBad=true;bad+=` (${t?`${t.label||"mic"}, ${t.readyState}${t.muted?", muted":""}`:"no mic"})`;continue}
-   const a=new Audio(URL.createObjectURL(b));a.play().catch(()=>{});
-   say(x.ok?`✅ Sound is recording${x.peak<.04?", but it's very quiet":""}. Playing it back`:"❓ Listen: can you hear yourself?");
-   busy=false;return;
-  }
-  say("❌ No sound. Tap to try again");toast("🔇 "+bad+" End any calls, close other apps that use the mic, then try again.",20000);
- }catch(e){say("❌ Sound check failed. Tap to try again");toast(e.message,15000)}
- busy=false;
-}
 let plainMic=false; // if the careful mic settings give silence, ask for the iPhone's ordinary ones
 async function startCam(){
  // One channel, so the sound is not stuck on the left. Volume was fine as it was, so no auto gain.
@@ -318,14 +330,14 @@ async function phoneTick(){try{st=await api("studio_get",{device:"phone"});rende
 function renderPhone(){
  if(!st)return;
  $("pUp").textContent=queue.length?`Saving ${queue.length}…`:"";
- const p=st.cast.find(c=>c.role===st.person);
+ const p=onSet();
  // Nobody on set + "wrap" means the set is shut: both screens dark until someone taps the phone.
  const shut=!p&&st.phase==="wrap";
  $("pOff").classList.toggle("hidden",!shut);
  $("pOffUp").textContent=queue.length?"Still saving the last take, leave this page open":"";
  stream?.getTracks().forEach(t=>t.enabled=!shut);
- $("pWho").textContent=p?`On set: ${p.name}`:"Pick who's on set";
- put("pPeople",st.cast.map(c=>`<button class="nm${c.total&&c.done>=c.total?" been":""}" data-person="${esc(c.role)}" ${busy?"disabled":""} style="${c.role===st.person?"outline:4px solid #fff":""}">${c.total&&c.done>=c.total?"✓ ":""}${esc(c.name)}</button>`).join(""));
+ $("pWho").textContent=p?(p.role===EX?"On set: Example":`On set: ${p.name}`):"Pick who's on set";
+ put("pPeople",`<button class="nm ex${exComplete?" been":""}" data-person="${EX}" ${busy?"disabled":""}>${exComplete?"✓ ":""}Example<small>Show everyone how it works. Nothing is saved.</small></button>`+st.cast.map(c=>`<button class="nm${c.total&&c.done>=c.total?" been":""}" data-person="${esc(c.role)}" ${busy?"disabled":""} style="${c.role===st.person?"outline:4px solid #fff":""}">${c.total&&c.done>=c.total?"✓ ":""}${esc(c.name)}</button>`).join(""));
  put("pScenes",st.list.map((s,i)=>`<button data-shot="${s.n}" ${busy?"disabled":""} style="${s.n===st.shot?"border-color:var(--gold)":""}">Scene ${i+1} ${s.done?'<span class="tick">✓</span>':""}</button>`).join(""));
  $("pSheet").classList.toggle("grand",!p);
  const ph=st.phase||"idle";
@@ -375,16 +387,20 @@ async function doRecord(){
  const wordy=!!st.scene?.lines?.length;
  rec.onstop=async()=>{const b=new Blob(chunks,{type:rec.mimeType||mime||"video/mp4"});b.dur=(Date.now()-recStart)/1000;rec=null;
   const heard=await soundIn(b);b.heard=heard.ok;if(heard.ok===false){micBad=true;b.mute=wordy}
-  blob=b;const v=$("rev");v.src=URL.createObjectURL(blob);v.classList.remove("hidden");$("cam").classList.add("hidden");v.play().catch(()=>{});set({phase:"review"})};
+  blob=b;const v=$("rev");v.src=URL.createObjectURL(blob);v.classList.remove("hidden");$("cam").classList.add("hidden");playBack();set({phase:"review"})};
  recStart=Date.now();rec.start(1000);
  autoStop=setTimeout(()=>{if(rec){toast("Max length reached");rec.stop()}},MAXS*1000);
  set({phase:"recording"});
 }
+// Watch-back is never muted. If the phone won't start it with sound on its own, a big button lets one tap start it with sound.
+function playBack(){const v=$("rev"),b=$("pPlay");v.muted=false;v.volume=1;v.play().then(()=>b.classList.add("hidden")).catch(()=>b.classList.remove("hidden"))}
+$("rev").addEventListener("volumechange",()=>{const v=$("rev");if(v.muted)v.muted=false});
 function stopRec(){clearTimeout(autoStop);if(rec&&rec.state!=="inactive")rec.stop()}
-function backToCam(){const v=$("rev");v.pause();if(v.src)URL.revokeObjectURL(v.src);v.removeAttribute("src");v.classList.add("hidden");$("cam").classList.remove("hidden");blob=null;busy=false}
+function backToCam(){const v=$("rev");v.pause();if(v.src)URL.revokeObjectURL(v.src);v.removeAttribute("src");v.classList.add("hidden");$("pPlay").classList.add("hidden");$("cam").classList.remove("hidden");blob=null;busy=false}
 async function keep(){
  const b=blob,shot=st.shot,person=st.person;
- queue.push({b,shot,person,tries:0});backToCam();
+ if(person===EX){exDone.add(shot);exFix(st);if(st.list.every(x=>x.done)){exComplete=true;try{localStorage.setItem("ffex","1")}catch(e){}}backToCam()}
+ else queue.push({b,shot,person,tries:0}),backToCam();
  // move to next unfinished scene for this person
  const nx=st.list.find(s=>s.n!==shot&&!s.done);
  await set(nx?{phase:"idle",shot:nx.n}:{phase:"wrap"});
@@ -405,7 +421,7 @@ async function pump(){
  }
  pump.on=false;renderPhone();
 }
-function pick(role){menuOpen=false;set({person:role,shot:null,phase:"intro"}).then(()=>{const f=st.list.find(s=>!s.done)||st.list[0];if(f)set({shot:f.n})})}
+function pick(role){menuOpen=false;if(role===EX)exDone=new Set();set({person:role,shot:null,phase:"intro"}).then(()=>{const f=st.list.find(s=>!s.done)||st.list[0];if(f)set({shot:f.n})})}
 // One step back: scene to the one before it, first scene to props, props to the character card. A take that hasn't been kept is dropped.
 function goBack(){
  menuOpen=false;const ph=st.phase,i=st.list.findIndex(s=>s.n===st.shot);
@@ -420,10 +436,10 @@ let sureRole="";
 function askSure(c){sureRole=c.role;$("pSureT").textContent=`${c.name} has already been on set`;$("sureYes").textContent=`Yes, I'm ${c.name}`;$("pSure").classList.remove("hidden")}
 addEventListener("beforeunload",e=>{if(queue.length){e.preventDefault();e.returnValue=""}});
 $("v-phone").addEventListener("click",e=>{
- const p=e.target.closest("[data-person]");if(p){const c=st.cast.find(c=>c.role===p.dataset.person);if(c.total&&c.done>=c.total)askSure(c);else pick(c.role);return}
+ const p=e.target.closest("[data-person]");if(p){if(p.dataset.person===EX){pick(EX);return}const c=st.cast.find(c=>c.role===p.dataset.person);if(c.total&&c.done>=c.total)askSure(c);else pick(c.role);return}
  const s=e.target.closest("[data-shot]");if(s){menuOpen=false;set({shot:+s.dataset.shot,phase:"idle"});return}
  const id=e.target.closest("button")?.id;
- if(id==="pTest"){soundCheck();return}
+ if(id==="pPlay"){playBack();return}
  if(id==="pBack"){goBack();return}
  if(id==="pNames"){toNames();return}
  if(id==="pMenu"){menuOpen=!menuOpen;renderPhone();return}
@@ -450,17 +466,19 @@ const beatsOf=sc=>Array.isArray(sc?.do)&&sc.do[0]?.say?sc.do:null;
 function renderTV(){
  if(!st)return;
  $("tvStatus").textContent=st.phone?"":"📱 Waiting for the phone…";
- const p=st.cast.find(c=>c.role===st.person),sc=st.scene,ph=st.phase||"idle",cd=st.card;
+ const p=onSet(),sc=st.scene,ph=st.phase||"idle",cd=st.card;
+ // In the example, little blue notes explain each part of the screen.
+ const X=st.person===EX,n=t=>X?`<div class="t-ex">👉 ${t}</div>`:"",bar=X?`<div class="t-exbar">EXAMPLE · Just showing how it works. Nothing is saved</div>`:"";
  const shut=!p&&ph==="wrap";
  $("v-tv").style.background=shut?"#000":"";
  if(shut){$("tvStatus").textContent="";return tvSet(`<p class="t-foot" style="text-align:center;opacity:.5">Next up? Tap the phone to start.</p>`,"mid")}
  if(!p)return tvSet(`<div class="t-h" style="font-size:12em">Lights, camera…</div><div class="t-foot" style="font-size:3em">Tap your name on the phone to begin.</div>`,"mid");
  if(ph==="intro")return tvSet(`
-  <div><div class="t-foot" style="font-size:2.8em">${esc(p.name)}, you are</div><div class="t-h t-name" style="font-size:12em">${esc(cd?.character||p.name)}</div></div>
+  ${bar}<div><div class="t-foot" style="font-size:2.8em">${esc(p.name)}, you are</div><div class="t-h t-name" style="font-size:12em">${esc(cd?.character||p.name)}</div>${n("First, your character card. This is who you'll be playing. Everyone gets their own.")}</div>
   ${cd?.villain?'<div class="t-h" style="background:var(--red);color:#fff;font-size:4em;padding:.25em .5em;border-radius:.3em;align-self:flex-start">🦹 You are the villain. Keep it secret!</div>':""}
   <div class="t-cols" style="grid-template-columns:1fr 1fr">
-   <div class="t-box"><div class="t-lab">📖 Your story</div><p style="font-size:2.9em;font-weight:600">${esc(cd?.about||"")}</p></div>
-   <div class="t-box"><div class="t-lab">🎭 Ideas for playing them</div>${cd?.prompts?.length?`<ul>${li(cd.prompts)}</ul>`:""}<p style="color:var(--mute)">Or play it your own way.</p></div>
+   <div class="t-box"><div class="t-lab">📖 Your story</div><p style="font-size:2.9em;font-weight:600">${esc(cd?.about||"")}</p>${n("Who your character is.")}</div>
+   <div class="t-box"><div class="t-lab">🎭 Ideas for playing them</div>${cd?.prompts?.length?`<ul>${li(cd.prompts)}</ul>`:""}<p style="color:var(--mute)">Or play it your own way.</p>${n("Only ideas. Make them however you like.")}</div>
   </div>
   <div class="t-next" style="margin-top:auto">Know who you are? Tap Next on the phone.</div>`);
  if(ph==="kit"){
@@ -470,14 +488,14 @@ function renderTV(){
    const i=t.indexOf(", or ");return i<0?`<li>${esc(t)}</li>`:`<li>${esc(t.slice(0,i))}<small>or ${esc(t.slice(i+5))}</small></li>`};
   const kit=[...new Set((st.kit||[]).flatMap(k=>propList(k.props)))];
   return tvSet(`
-  <div><div class="t-h t-name">Find your things</div><div class="t-foot" style="font-size:2.6em">Have a rummage. It doesn't have to be the real thing, and silly is good.</div></div>
+  ${bar}<div><div class="t-h t-name">Find your things</div><div class="t-foot" style="font-size:2.6em">Have a rummage. It doesn't have to be the real thing, and silly is good.</div></div>
   <div class="t-cols" style="grid-template-columns:1fr 1fr">
-   <div class="t-box"><div class="t-lab">🎒 To hold</div>${kit.length?`<ul class="t-list">${kit.map(thing).join("")}</ul>`:'<ul class="t-list"><li>Nothing at all. Just you.</li></ul>'}</div>
-   <div class="t-box"><div class="t-lab">🎩 Dress the part</div><ul class="t-list">${cd?.costume?propList(cd.costume).map(thing).join(""):"<li>Come as you are.</li>"}</ul><p style="color:var(--mute)">This is only a starting point. Make them your own.</p></div>
+   <div class="t-box"><div class="t-lab">🎒 To hold</div>${kit.length?`<ul class="t-list">${kit.map(thing).join("")}</ul>`:'<ul class="t-list"><li>Nothing at all. Just you.</li></ul>'}${n("Anything you'll need, with ideas if you can't find it.")}</div>
+   <div class="t-box"><div class="t-lab">🎩 Dress the part</div><ul class="t-list">${cd?.costume?propList(cd.costume).map(thing).join(""):"<li>Come as you are.</li>"}</ul><p style="color:var(--mute)">This is only a starting point. Make them your own.</p>${n("A dress-up idea. Grab whatever's lying around.")}</div>
   </div>
   <div class="t-next" style="margin-top:auto">Got your things? Tap Next on the phone.</div>`);
  }
- if(ph==="wrap")return tvSet(`<div class="t-h" style="font-size:12em">That's a wrap, ${esc(p.name)}! 🎬</div><div style="font-size:3.2em;font-weight:600;line-height:1.3">Thank you for your part in this. You were brilliant. Now, not a word to anyone about what you did in here.</div><div class="t-foot" style="font-size:2.4em">Take the costume off, then tap <b>End</b> on the phone and you're free to go.</div>`,"mid");
+ if(ph==="wrap")return tvSet(`<div class="t-h" style="font-size:12em">That's a wrap, ${esc(p.name)}! 🎬</div><div style="font-size:3.2em;font-weight:600;line-height:1.3">Thank you for your part in this. You were brilliant. Now, not a word to anyone about what you did in here.</div><div class="t-foot" style="font-size:2.4em">Take the costume off, then tap <b>End</b> on the phone and you're free to go.</div>${n("That's the end of your turn. Tap End, then send the next person in.")}`,"mid");
  if(!sc)return tvSet(`<div class="t-h t-name">${esc(p.name)}</div><div class="t-foot">Pick a scene on the phone.</div>`);
  const i=st.list.findIndex(s=>s.n===sc.n),left=3-((Date.now()+off)-st.phase_at)/1000;
  const counting=ph==="countdown"&&left>0,filming=ph==="countdown"||ph==="recording",props=propList(sc.props);
@@ -486,21 +504,21 @@ function renderTV(){
  if(beats&&filming){
   const t=ph==="recording"?Math.max(0,(Date.now()+off-st.phase_at)/1000):-1;let n=0,sum=0;while(t>=0&&n<beats.length&&t>=sum+beats[n].s)sum+=beats[n++].s;
   const b=beats[n],go=b&&t>=0?Math.round((t-sum)/b.s*20)*5:0;
-  return tvSet(`<div class="t-foot" style="font-size:3em">${counting?"Get ready":t<0?"Get ready":"🎬 Filming"}</div><div class="t-h" style="font-size:15em;line-height:1">${b?esc(b.say):"✨ Got it! Tap Stop"}</div><div style="width:70%;height:1.6em;border-radius:1em;background:var(--card);overflow:hidden"><div style="height:100%;width:${b?go:100}%;background:var(--gold)"></div></div>${counting?`<div class="t-h t-num">${Math.min(3,Math.ceil(left))}</div>`:""}`,"mid");
+  return tvSet(`${bar}<div class="t-foot" style="font-size:3em">${counting?"Get ready":t<0?"Get ready":"🎬 Filming"}</div><div class="t-h" style="font-size:15em;line-height:1">${b?esc(b.say):"✨ Got it! Tap Stop"}</div><div style="width:70%;height:1.6em;border-radius:1em;background:var(--card);overflow:hidden"><div style="height:100%;width:${b?go:100}%;background:var(--gold)"></div></div>${counting?`<div class="t-h t-num">${Math.min(3,Math.ceil(left))}</div>`:""}`,"mid");
  }
  const actLine=(lab,x)=>x?`<div class="t-act"><b>${lab}</b> ${esc(x)}</div>`:"";
- tvSet(`
+ tvSet(`${bar}
  <div class="t-top"><div><div class="t-h t-name">${esc(p.name)}</div>${cd?.character&&!filming?`<div class="t-as">as ${esc(cd.character)}</div>`:""}</div>
-  ${counting?`<div class="t-h t-num">${Math.min(3,Math.ceil(left))}</div>`:ph==="recording"?'<div class="rec" style="font-size:3.4em">REC</div>':`<div class="t-h t-scene">Scene ${i+1} of ${st.list.length}</div>`}</div>
- ${filming&&(act.before||act.after)?"":filming&&sc.must?`<div class="t-feel">⭐ ${esc(sc.must)}</div>`:sc.feel?`<div class="t-feel">${esc(sc.feel)}</div>`:Array.isArray(sc.do)&&!beats?`<div class="t-box"><ol>${li(sc.do)}</ol></div>`:""}
+  ${counting?`<div class="t-h t-num">${Math.min(3,Math.ceil(left))}</div>`:ph==="recording"?'<div class="rec" style="font-size:3.4em">REC</div>':`<div><div class="t-h t-scene">Scene ${i+1} of ${st.list.length}</div>${n("How far through you are.")}</div>`}</div>
+ ${filming&&(act.before||act.after)?"":filming&&sc.must?`<div class="t-feel">⭐ ${esc(sc.must)}</div>`:sc.feel?`<div class="t-feel">${esc(sc.feel)}</div>${filming?"":n("What's going on and how your character feels. Read it, no need to learn it.")}`:Array.isArray(sc.do)&&!beats?`<div class="t-box"><ol>${li(sc.do)}</ol></div>`:""}
  ${filming?"":`<div class="t-cols" style="grid-template-columns:repeat(${sc.must?3:2},1fr)">
   ${sc.must?`<div class="t-box" style="border-color:var(--gold)"><div class="t-lab">⭐ Just make sure you</div><p>${esc(sc.must)}</p></div>`:""}
-  <div class="t-box"><div class="t-lab">🎒 Have with you</div><p>${props.length?props.map(t=>esc(t.split("|")[0].trim())).join("<br>"):"Nothing"}</p></div>
-  <div class="t-box">${sc.look?`<div class="t-lab">👀 Where to look</div><p>Pretend ${esc((sc.to||"someone").replace(/^(A|An|The) /,m=>m.toLowerCase()))} is ${sc.look==="left"?"⬅ on your left":"on your right ➡"}</p>`:`<div class="t-lab">📍 Where</div><p>${esc(sc.place||"Anywhere the camera can see you")}</p>`}</div>
- </div>${sc.bigger?`<div class="t-foot"><b>Feeling brave?</b> ${esc(sc.bigger)}</div>`:""}`}
- ${sc.cue?`<div class="t-cue"><div class="t-lab">👂 You've just been told${sc.look?sc.look==="left"?" ⬅":" ➡":""}</div><p>“${esc(sc.cue)}”</p></div>`:""}
- ${beats?`<div class="t-say"><div class="t-lab">🎬 What you'll do</div><ol>${li(beats)}</ol><div class="t-hint">No need to remember it. The TV tells you when. Tap Stop at the end, like always.</div></div>`:`<div class="t-say">${actLine(lines.length?"🎬 First:":"🎬",act.before)}<div class="t-lab">${lines.length?act.before?"💬 Then say":sc.cue?"💬 You say back":"💬 Then say this out loud":"🤫 No words in this one"}</div>${lines.length?lines.map(l=>`<p>“${esc(l)}”</p>`).join(""):act.before||act.after?"":"<p>Just act it out.</p>"}${actLine("🎬 Then:",act.after)}</div>`}
- ${ph==="recording"?`<div class="t-foot" style="text-align:center">${(Date.now()+off-st.phase_at)/1000>48?"<b>Nearly out of time, start wrapping up.</b>":"No rush. Finished? Hold still for a second, then tap <b>Stop</b>."}</div>`:filming?"":ph==="review"?'<div class="t-next">Watch it on the phone. Love it? Keep it. If not, go again.</div>':'<div class="t-next">Ready to film? Tap Record. You get 3, 2, 1, then go.</div>'}`,filming?"filming":"");
+  <div class="t-box"><div class="t-lab">🎒 Have with you</div><p>${props.length?props.map(t=>esc(t.split("|")[0].trim())).join("<br>"):"Nothing"}</p>${n("What to hold in this scene.")}</div>
+  <div class="t-box">${sc.look?`<div class="t-lab">👀 Where to look</div><p>Pretend ${esc((sc.to||"someone").replace(/^(A|An|The) /,m=>m.toLowerCase()))} is ${sc.look==="left"?"⬅ on your left":"on your right ➡"}</p>${n("Imagine them there and talk to that side.")}`:`<div class="t-lab">📍 Where</div><p>${esc(sc.place||"Anywhere the camera can see you")}</p>${n("Where to stand.")}`}</div>
+ </div>${sc.bigger?`<div class="t-foot"><b>Feeling brave?</b> ${esc(sc.bigger)}</div>${n("Optional. Only if you fancy going big.")}`:""}`}
+ ${sc.cue?`<div class="t-cue"><div class="t-lab">👂 You've just been told${sc.look?sc.look==="left"?" ⬅":" ➡":""}</div><p>“${esc(sc.cue)}”</p>${filming?"":n("Someone has just said this to you. You answer it.")}</div>`:""}
+ ${beats?`<div class="t-say"><div class="t-lab">🎬 What you'll do</div><ol>${li(beats)}</ol><div class="t-hint">No need to remember it. The TV tells you when. Tap Stop at the end, like always.</div>${n("This one's your curtain call, filmed last. The TV calls out each move as you go.")}</div>`:`<div class="t-say">${actLine(lines.length?"🎬 First:":"🎬",act.before)}<div class="t-lab">${lines.length?act.before?"💬 Then say":sc.cue?"💬 You say back":"💬 Then say this out loud":"🤫 No words in this one"}</div>${lines.length?lines.map(l=>`<p>“${esc(l)}”</p>`).join(""):act.before||act.after?"":"<p>Just act it out.</p>"}${actLine("🎬 Then:",act.after)}${filming?"":n("The words to say out loud, plus anything to do. Doesn't need to be word-perfect.")}</div>`}
+ ${ph==="recording"?`<div class="t-foot" style="text-align:center">${(Date.now()+off-st.phase_at)/1000>48?"<b>Nearly out of time, start wrapping up.</b>":"No rush. Finished? Hold still for a second, then tap <b>Stop</b>."}</div>`:filming?"":ph==="review"?'<div class="t-next">Watch it on the phone. Love it? Keep it. If not, go again.</div>':'<div class="t-next">Ready to film? Tap Record. You get 3, 2, 1, then go.</div>'}${ph==="review"?n("Happy with it? Keep it moves you on. Go again films it again."):filming?n("While you film, the TV only shows what you need."):""}`,filming?"filming":"");
 }
 // The studio is polled, so tick the countdown locally to keep 3, 2, 1 even.
 setInterval(()=>{if((st?.phase==="countdown"||st?.phase==="recording"&&beatsOf(st.scene))&&!$("v-tv").classList.contains("hidden"))renderTV()},100);
