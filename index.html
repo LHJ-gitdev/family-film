@@ -467,8 +467,8 @@ function renderTV(){
  if(!st)return;
  $("tvStatus").textContent=st.phone?"":"📱 Waiting for the phone…";
  const p=onSet(),sc=st.scene,ph=st.phase||"idle",cd=st.card;
- // In the example, little blue notes explain each part of the screen.
- const X=st.person===EX,n=t=>X?`<div class="t-ex">👉 ${t}</div>`:"",bar=X?`<div class="t-exbar">EXAMPLE · Just showing how it works. Nothing is saved</div>`:"";
+ // The example looks exactly like a real turn, apart from the blue bar across the top.
+ const X=st.person===EX,n=t=>"",bar=X?`<div class="t-exbar">EXAMPLE · Just showing how it works. Nothing is saved</div>`:"";
  const shut=!p&&ph==="wrap";
  $("v-tv").style.background=shut?"#000":"";
  if(shut){$("tvStatus").textContent="";return tvSet(`<p class="t-foot" style="text-align:center;opacity:.5">Next up? Tap the phone to start.</p>`,"mid")}
