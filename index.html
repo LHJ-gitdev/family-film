@@ -252,12 +252,10 @@ const setMode=m=>{hp.set("m",m);hp.set("c",code);location.hash=hp.toString();boo
 const EX="__example";
 const EX_SPOON="A spoon | Barry never goes anywhere without his tasting spoon | a fork, a pen or a teaspoon";
 const EX_SHOTS=[
- {n:1,feel:"Barry has just tasted the worst ice cream of his life. He is trying very hard to stay polite.",props:[EX_SPOON],lines:["Interesting. Very… interesting. Who made this?"],do:{after:"Slowly put the spoon down, as if it might bite you"}},
- {n:2,feel:"A reporter is asking Barry about his famous strictness. He is proud of it, and a little grumpy.",props:"None",cue:"Barry, they say you've never given anyone a gold medal.",look:"right",to:"A reporter",lines:["And I never will. Unless it's perfect."]},
- {n:3,props:[EX_SPOON],do:[{s:0.8,say:"Hold the spoon up like a trophy"},{s:2.4,say:"Slowly lower it"},{s:2.2,say:"Look straight down the camera. Hold it!"}]}
+ {n:1,feel:"Barry has just tasted the worst ice cream of his life. He is trying very hard to stay polite.",props:[EX_SPOON],lines:["Interesting. Very… interesting. Who made this?"],do:{after:"Slowly put the spoon down, as if it might bite you"}}
 ];
 const EX_CARD={character:"Barry Fizzwick",about:"The world's strictest ice-cream judge. He has tasted eleven thousand scoops and liked four of them.",prompts:["Takes ice cream as seriously as a brain surgeon","Almost never smiles. Almost"],costume:["A tie | Judges dress smartly, even on a hot day | a scarf knotted like a tie"]};
-const EX_WHO={role:EX,name:"Liam",total:3,done:0};
+const EX_WHO={role:EX,name:"Liam",total:1,done:0};
 let exDone=new Set(),exComplete=false;
 try{exComplete=localStorage.getItem("ffex")==="1"}catch(e){}
 // Fill in the example's scenes and card locally, because the server knows nothing about it.
@@ -514,7 +512,7 @@ function renderTV(){
  ${filming?"":`<div class="t-cols" style="grid-template-columns:repeat(${sc.must?3:2},1fr)">
   ${sc.must?`<div class="t-box" style="border-color:var(--gold)"><div class="t-lab">⭐ Just make sure you</div><p>${esc(sc.must)}</p></div>`:""}
   <div class="t-box"><div class="t-lab">🎒 Have with you</div><p>${props.length?props.map(t=>esc(t.split("|")[0].trim())).join("<br>"):"Nothing"}</p>${n("What to hold in this scene.")}</div>
-  <div class="t-box"><div class="t-lab">🧍 How to stand</div><p>${esc(sc.place||"Face the camera, a big step back")}</p>${sc.look?`<p>${sc.look==="left"?"⬅ Look just past the left side of the TV":"Look just past the right side of the TV ➡"}, as if ${esc((sc.to||"someone").replace(/^(A|An|The) /,m=>m.toLowerCase()))} is standing there</p>`:""}</div>
+  <div class="t-box"><div class="t-lab">🧍 How to stand</div><p>${esc(sc.place||"Face the camera, a big step back")}</p>${sc.look?`<p>${sc.look==="left"?"⬅ Look to the left of the TV":"Look to the right of the TV ➡"}</p>`:""}</div>
  </div>`}
  ${sc.cue?`<div class="t-cue"><div class="t-lab">👂 You've just been told${sc.look?sc.look==="left"?" ⬅":" ➡":""}</div><p>“${esc(sc.cue)}”</p>${filming?"":n("Someone has just said this to you. You answer it.")}</div>`:""}
  ${beats?`<div class="t-say"><div class="t-lab">🎬 What you'll do</div><ol>${li(beats)}</ol><div class="t-hint">No need to remember it. The TV tells you when. Tap Stop at the end, like always.</div>${n("This one's your curtain call, filmed last. The TV calls out each move as you go.")}</div>`:`<div class="t-say">${actLine(lines.length?"🎬 First:":"🎬",act.before)}<div class="t-lab">${lines.length?act.before?"💬 Then say":sc.cue?"💬 You say back":"💬 Say this out loud":"🤫 No words in this one"}</div>${lines.length?lines.map(l=>`<p>“${esc(l)}”</p>`).join(""):act.before||act.after?"":"<p>Just act it out.</p>"}${actLine("🎬 Then:",act.after)}${filming?"":n("The words to say out loud, plus anything to do. Doesn't need to be word-perfect.")}</div>`}
