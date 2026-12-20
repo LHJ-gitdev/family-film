@@ -55,9 +55,9 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 #cam,#rev{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 #cam{transform:scaleX(-1)}
 #pPlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;font-size:30px;min-height:90px;padding:10px 34px}
-#pPeople .nm.ex{grid-column:1/-1;background:#3b6fd6;border-color:#8fb2ff;color:#fff}
-#pPeople .nm.ex.been{background:#1c6b48;border-color:#4fd18b}
-.nm.ex small{display:block;font-family:Figtree,system-ui,sans-serif;font-size:.36em;font-weight:600;letter-spacing:0;margin-top:4px;opacity:.85}
+#pEx{display:none;justify-content:center}#pSheet.grand #pEx{display:flex;margin-top:-6px}
+#pEx .ex{min-height:40px;padding:4px 18px;font-size:16px;background:#3b6fd6;border-color:#8fb2ff;color:#fff;border-radius:20px}
+#pEx .ex.been{background:#1c6b48;border-color:#4fd18b}
 #pTurn{position:absolute;left:8px;right:8px;top:8px;background:var(--gold);color:#1b1300;font-weight:800;border-radius:10px;padding:8px 12px;text-align:center}
 #pSheet{position:absolute;inset:0;background:var(--bg);overflow:auto;padding:12px}
 #pSide{flex:none;display:flex;flex-direction:column;gap:8px}
@@ -124,7 +124,7 @@ body.phone #msg{bottom:auto;top:calc(env(safe-area-inset-top) + 12px)}
 <section id="v-phone" class="hidden">
 <div id="pStage"><video id="cam" playsinline autoplay muted></video><video id="rev" class="hidden" playsinline controls></video><button id="pPlay" class="gold hidden">▶ Watch it back</button>
 <div id="pTurn" class="hidden">Turn the phone sideways for a widescreen film</div>
-<div id="pSheet"><h1 id="pTitle">Choose your name</h1><div id="pPeople" class="grid"></div><div id="pKey"><span><i style="background:var(--gold)"></i>Awaiting their masterpiece</span><span><i style="background:#4fd18b"></i>Masterpiece complete</span></div><div id="pScenes" class="row" style="margin-top:12px"></div><p id="pNote" class="mute" style="font-size:14px">Keep this screen on. Only kept takes are saved; they upload in the background.</p></div></div>
+<div id="pSheet"><h1 id="pTitle">Choose your name</h1><div id="pEx"></div><div id="pPeople" class="grid"></div><div id="pKey"><span><i style="background:var(--gold)"></i>Awaiting their masterpiece</span><span><i style="background:#4fd18b"></i>Masterpiece complete</span></div><div id="pScenes" class="row" style="margin-top:12px"></div><p id="pNote" class="mute" style="font-size:14px">Keep this screen on. Only kept takes are saved; they upload in the background.</p></div></div>
 <div id="pSide"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><strong id="pWho">Pick who's on set</strong><span id="pNav"><button id="pBack" aria-label="Back one step">‹ Back</button><button id="pNames" aria-label="Back to the names">Names</button><button id="pMenu" aria-label="Menu">☰</button></span></div>
 <span id="pUp" class="mute" style="font-size:14px"></span>
 <div id="pState"></div>
@@ -335,7 +335,8 @@ function renderPhone(){
  $("pOffUp").textContent=queue.length?"Still saving the last take, leave this page open":"";
  stream?.getTracks().forEach(t=>t.enabled=!shut);
  $("pWho").textContent=p?(p.role===EX?"On set: Example":`On set: ${p.name}`):"Pick who's on set";
- put("pPeople",`<button class="nm ex${exComplete?" been":""}" data-person="${EX}" ${busy?"disabled":""}>${exComplete?"✓ ":""}Example<small>Show everyone how it works. Nothing is saved.</small></button>`+st.cast.map(c=>`<button class="nm${c.total&&c.done>=c.total?" been":""}" data-person="${esc(c.role)}" ${busy?"disabled":""} style="${c.role===st.person?"outline:4px solid #fff":""}">${c.total&&c.done>=c.total?"✓ ":""}${esc(c.name)}</button>`).join(""));
+ put("pEx",`<button class="ex${exComplete?" been":""}" data-person="${EX}" ${busy?"disabled":""}>${exComplete?"✓ ":"▶ "}Example</button>`);
+ put("pPeople",st.cast.map(c=>`<button class="nm${c.total&&c.done>=c.total?" been":""}" data-person="${esc(c.role)}" ${busy?"disabled":""} style="${c.role===st.person?"outline:4px solid #fff":""}">${c.total&&c.done>=c.total?"✓ ":""}${esc(c.name)}</button>`).join(""));
  put("pScenes",st.list.map((s,i)=>`<button data-shot="${s.n}" ${busy?"disabled":""} style="${s.n===st.shot?"border-color:var(--gold)":""}">Scene ${i+1} ${s.done?'<span class="tick">✓</span>':""}</button>`).join(""));
  $("pSheet").classList.toggle("grand",!p);
  const ph=st.phase||"idle";
@@ -445,7 +446,7 @@ $("v-phone").addEventListener("click",e=>{
  if(id==="again"){const redo=!!blob;backToCam();if(redo)doRecord();else set({phase:"idle"})}
  if(id==="toKit")set({phase:"kit"});
  if(id==="startScenes")set({phase:"idle"});
- if(id==="endScene"){menuOpen=false;set({person:null,shot:null,phase:"wrap"})}
+ if(id==="endScene"){menuOpen=false;set({person:null,shot:null,phase:"idle"})}
  if(id==="pOff")set({phase:"idle"});
  if(id==="sureNo")$("pSure").classList.add("hidden");
  if(id==="sureYes"){$("pSure").classList.add("hidden");pick(sureRole)}
@@ -512,7 +513,7 @@ function renderTV(){
  ${filming?"":`<div class="t-cols" style="grid-template-columns:repeat(${sc.must?3:2},1fr)">
   ${sc.must?`<div class="t-box" style="border-color:var(--gold)"><div class="t-lab">⭐ Just make sure you</div><p>${esc(sc.must)}</p></div>`:""}
   <div class="t-box"><div class="t-lab">🎒 Have with you</div><p>${props.length?props.map(t=>esc(t.split("|")[0].trim())).join("<br>"):"Nothing"}</p>${n("What to hold in this scene.")}</div>
-  <div class="t-box"><div class="t-lab">🧍 How to stand</div><p>${esc(sc.place||"Face the camera, a big step back")}</p>${sc.look?`<p>${sc.look==="left"?"⬅ Look to the left of the TV":"Look to the right of the TV ➡"}</p>`:""}</div>
+  <div class="t-box"><div class="t-lab">🧍 How to stand</div><p>${sc.place?esc(sc.place):sc.look==="left"?"⬅ Look to the left of the TV":sc.look==="right"?"Look to the right of the TV ➡":"Face the camera"}</p>${sc.place&&sc.look?`<p>${sc.look==="left"?"⬅ Look to the left of the TV":"Look to the right of the TV ➡"}</p>`:""}</div>
  </div>`}
  ${sc.cue?`<div class="t-cue"><div class="t-lab">👂 You've just been told${sc.look?sc.look==="left"?" ⬅":" ➡":""}</div><p>“${esc(sc.cue)}”</p>${filming?"":n("Someone has just said this to you. You answer it.")}</div>`:""}
  ${beats?`<div class="t-say"><div class="t-lab">🎬 What you'll do</div><ol>${li(beats)}</ol><div class="t-hint">No need to remember it. The TV tells you when. Tap Stop at the end, like always.</div>${n("This one's your curtain call, filmed last. The TV calls out each move as you go.")}</div>`:`<div class="t-say">${actLine(lines.length?"🎬 First:":"🎬",act.before)}<div class="t-lab">${lines.length?act.before?"💬 Then say":sc.cue?"💬 You say back":"💬 Say this out loud":"🤫 No words in this one"}</div>${lines.length?lines.map(l=>`<p>“${esc(l)}”</p>`).join(""):act.before||act.after?"":"<p>Just act it out.</p>"}${actLine("🎬 Then:",act.after)}${filming?"":n("The words to say out loud, plus anything to do. Doesn't need to be word-perfect.")}</div>`}
