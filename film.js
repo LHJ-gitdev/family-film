@@ -376,6 +376,85 @@ function stopAt(buf, dur) {
   return Math.min(most, end + .15);
 }
 
+// Chrome records MP4 as one long stream of fragments with no index, so players like VLC can't jump around in it.
+// This rebuilds it as an ordinary MP4 with the full index (moov) at the front. Same picture and sound, byte for byte.
+// If anything about the file is unexpected, it hands back the original untouched.
+function defragMP4(buf) {
+  const d = new DataView(buf), u8 = new Uint8Array(buf), N = buf.byteLength;
+  const typ = o => String.fromCharCode(u8[o + 4], u8[o + 5], u8[o + 6], u8[o + 7]);
+  const kids = (a, b) => { const out = []; while (a + 8 <= b) { let n = d.getUint32(a), h = 8; if (n === 1) { n = Number(d.getBigUint64(a + 8)); h = 16; } else if (n === 0) n = b - a; if (n < h || a + n > b) break; out.push({ t: typ(a), s: a, a: a + h, b: a + n }); a += n; } return out; };
+  const one = (box, t) => box && kids(box.a, box.b).find(k => k.t === t);
+  const path = (box, ...ts) => ts.reduce((x, t) => one(x, t), box);
+  const top = kids(0, N), ftyp = top.find(x => x.t === "ftyp"), moov = top.find(x => x.t === "moov");
+  if (!ftyp || !moov || !top.some(x => x.t === "moof")) return null;
+  const ver = b => u8[b.a], fl = b => d.getUint32(b.a) & 0xffffff;
+  // Tracks and their defaults
+  const trex = {}; for (const t of kids((one(moov, "mvex") || { a: 0, b: 0 }).a, (one(moov, "mvex") || { b: 0 }).b).filter(k => k.t === "trex")) trex[d.getUint32(t.a + 4)] = { dur: d.getUint32(t.a + 12), size: d.getUint32(t.a + 16), flags: d.getUint32(t.a + 20) };
+  const tracks = {};
+  for (const tk of kids(moov.a, moov.b).filter(k => k.t === "trak")) {
+    const tkhd = one(tk, "tkhd"), id = d.getUint32(tkhd.a + (ver(tkhd) === 1 ? 20 : 12)), mdhd = path(tk, "mdia", "mdhd");
+    const ts = d.getUint32(mdhd.a + (ver(mdhd) === 1 ? 20 : 12));
+    tracks[id] = { id, box: tk, ts, s: [], def: trex[id] || { dur: 0, size: 0, flags: 0 }, time: 0 };
+  }
+  // Walk every fragment and note where each sample is
+  const order = [];
+  for (const mf of top.filter(x => x.t === "moof")) for (const tf of kids(mf.a, mf.b).filter(k => k.t === "traf")) {
+    const h = one(tf, "tfhd"); if (!h) return null; const f = fl(h), T = tracks[d.getUint32(h.a + 4)]; if (!T) return null;
+    let o = h.a + 8, base = mf.s, dd = T.def.dur, ds = T.def.size, df = T.def.flags;
+    if (f & 1) { base = Number(d.getBigUint64(o)); o += 8; } if (f & 2) o += 4; if (f & 8) { dd = d.getUint32(o); o += 4; } if (f & 0x10) { ds = d.getUint32(o); o += 4; } if (f & 0x20) { df = d.getUint32(o); o += 4; }
+    const tfdt = one(tf, "tfdt"); if (tfdt) T.time = ver(tfdt) === 1 ? Number(d.getBigUint64(tfdt.a + 4)) : d.getUint32(tfdt.a + 4);
+    let pos = null;
+    for (const tr of kids(tf.a, tf.b).filter(k => k.t === "trun")) {
+      const g = fl(tr), n = d.getUint32(tr.a + 4); let q = tr.a + 8, first = null;
+      if (g & 1) { pos = base + d.getInt32(q); q += 4; } else if (pos === null) pos = base; if (g & 4) { first = d.getUint32(q); q += 4; }
+      for (let i = 0; i < n; i++) {
+        let dur = dd, size = ds, flags = i === 0 && first !== null ? first : df, cto = 0;
+        if (g & 0x100) { dur = d.getUint32(q); q += 4; } if (g & 0x200) { size = d.getUint32(q); q += 4; } if (g & 0x400) { flags = d.getUint32(q); q += 4; } if (g & 0x800) { cto = ver(tr) ? d.getInt32(q) : d.getUint32(q); q += 4; }
+        if (pos + size > N) return null;
+        const smp = { pos, size, dur, sync: !(flags & 0x10000), cto }; T.s.push(smp); order.push(smp); pos += size; T.time += dur;
+      }
+    }
+  }
+  const ids = Object.keys(tracks).map(Number).filter(i => tracks[i].s.length); if (!ids.length) return null;
+  // Box writers
+  const box = (t, ...parts) => { const len = 8 + parts.reduce((a, p) => a + p.length, 0), o = new Uint8Array(len), v = new DataView(o.buffer); v.setUint32(0, len); for (let i = 0; i < 4; i++) o[4 + i] = t.charCodeAt(i); let at = 8; for (const p of parts) { o.set(p, at); at += p.length; } return o; };
+  const u32s = (...xs) => { const o = new Uint8Array(xs.length * 4), v = new DataView(o.buffer); xs.forEach((x, i) => v.setUint32(i * 4, x >>> 0)); return o; };
+  const full = (t, vf, body) => box(t, u32s(vf), body);
+  const raw = b => u8.subarray(b.s, b.b);
+  const mvhd = one(moov, "mvhd"), mts = d.getUint32(mvhd.a + (ver(mvhd) === 1 ? 20 : 12));
+  // Copy a box and overwrite its duration field
+  const withDur = (b, off32, off64, val) => { const c = raw(b).slice(), v = new DataView(c.buffer), h = b.a - b.s; if (ver(b) === 1) v.setBigUint64(h + off64, BigInt(Math.round(val))); else v.setUint32(h + off32, Math.min(0xffffffff, Math.round(val))); return c; };
+  let movieDur = 0; const trakBoxes = [];
+  const build = offsets => ids.map(id => {
+    const T = tracks[id], S = T.s, total = S.reduce((a, x) => a + x.dur, 0), md = total / T.ts * mts; movieDur = Math.max(movieDur, md);
+    const stts = []; for (const x of S) { const l = stts[stts.length - 1]; if (l && l[1] === x.dur) l[0]++; else stts.push([1, x.dur]); }
+    const anyCto = S.some(x => x.cto), negCto = S.some(x => x.cto < 0), ctts = []; if (anyCto) for (const x of S) { const l = ctts[ctts.length - 1]; if (l && l[1] === x.cto) l[0]++; else ctts.push([1, x.cto]); }
+    const sync = S.every(x => x.sync) ? null : S.map((x, i) => x.sync ? i + 1 : 0).filter(Boolean);
+    const stsd = path(T.box, "mdia", "minf", "stbl", "stsd");
+    const stbl = box("stbl", raw(stsd),
+      full("stts", 0, u32s(stts.length, ...stts.flat())),
+      ...(anyCto ? [full("ctts", negCto ? 0x01000000 : 0, u32s(ctts.length, ...ctts.flat()))] : []),
+      ...(sync ? [full("stss", 0, u32s(sync.length, ...sync))] : []),
+      full("stsc", 0, u32s(1, 1, 1, 1)),
+      full("stsz", 0, u32s(0, S.length, ...S.map(x => x.size))),
+      full("stco", 0, u32s(S.length, ...S.map(x => offsets ? offsets.get(x) : 0))));
+    const minf = path(T.box, "mdia", "minf"), mdia = one(T.box, "mdia");
+    const minfKids = kids(minf.a, minf.b).map(k => k.t === "stbl" ? stbl : raw(k));
+    const mdiaKids = kids(mdia.a, mdia.b).map(k => k.t === "minf" ? box("minf", ...minfKids) : k.t === "mdhd" ? withDur(k, 16, 24, total) : raw(k));
+    const trakKids = kids(T.box.a, T.box.b).filter(k => k.t !== "edts").map(k => k.t === "mdia" ? box("mdia", ...mdiaKids) : k.t === "tkhd" ? withDur(k, 20, 28, md) : raw(k));
+    return box("trak", ...trakKids);
+  });
+  const moovOf = offsets => { movieDur = 0; const traks = build(offsets); const keep = kids(moov.a, moov.b).filter(k => !["trak", "mvex", "mvhd"].includes(k.t)).map(raw); return box("moov", withDur(mvhd, 16, 24, movieDur), ...traks, ...keep); };
+  const size = moovOf(null).length, dataLen = order.reduce((a, x) => a + x.size, 0), big = dataLen > 0xffffffff - 64;
+  if (big) return null;
+  const start = ftyp.b - ftyp.s + size + 8, offsets = new Map(); let at = start; for (const x of order) { offsets.set(x, at); at += x.size; }
+  const mo = moovOf(offsets); if (mo.length !== size) return null;
+  const out = new Uint8Array(start + dataLen); out.set(raw(ftyp), 0); out.set(mo, ftyp.b - ftyp.s);
+  new DataView(out.buffer).setUint32(start - 8, dataLen + 8); out.set([109, 100, 97, 116], start - 4);
+  at = start; for (const x of order) { out.set(u8.subarray(x.pos, x.pos + x.size), at); at += x.size; }
+  return out;
+}
+
 const TYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d0028,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"];
 async function grab(url) { const r = await fetch(url); if (!r.ok) throw new Error("couldn't fetch a clip (" + r.status + ")"); return r.blob(); }
 const fonts = () => Promise.all([document.fonts.load("100px 'Film Title'"), document.fonts.load("50px 'Film Text'")]).catch(() => {});
@@ -461,7 +540,7 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
 
     await prep(steps.find(s => s.kind === "clip") || {});
     const stream = new MediaStream([...cv.captureStream(FPS).getVideoTracks(), ...out.stream.getAudioTracks()]), parts = [];
-    draw(); rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 12e6, audioBitsPerSecond: 192e3 }); rec.ondataavailable = e => e.data.size && parts.push(e.data);
+    draw(); rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 12e6, audioBitsPerSecond: 192e3, videoKeyFrameIntervalDuration: 1000 }); // a keyframe every second, where the browser allows it, so skipping is quick rec.ondataavailable = e => e.data.size && parts.push(e.data);
     const ended = new Promise((r, x) => { rec.onstop = r; rec.onerror = e => x(e.error || new Error("recorder failed")); }); rec.start(1000);
 
     let done = 0;
@@ -488,7 +567,9 @@ async function make(plan, say, cancelled = () => false, ctx = new AudioContext()
       done += s.len; if (s.v) { s.v.pause(); s.v.remove(); try { s.src?.stop(); } catch {} const u = s.v.src; s.v = { currentTime: s.in + s.len, videoWidth: 0 }; URL.revokeObjectURL(u); s.blob = null; }
     }
     cur = null; await wait(400); rec.stop(); await ended;
-    return { blob: new Blob(parts, { type: type.split(";")[0] }), ext: type.includes("mp4") ? "mp4" : "webm", report, seconds: total };
+    let blob = new Blob(parts, { type: type.split(";")[0] });
+    if (type.includes("mp4")) { say("Adding the index so it skips smoothly", 1, 0); try { const fixed = defragMP4(await blob.arrayBuffer()); if (fixed) blob = new Blob([fixed], { type: "video/mp4" }); } catch (e) { console.warn("index not added", e); } }
+    return { blob, ext: type.includes("mp4") ? "mp4" : "webm", report, seconds: total };
   } finally {
     tick?.terminate(); if (rec && rec.state !== "inactive") rec.stop(); steps.forEach(s => { s.v?.pause?.(); s.v?.remove?.(); }); lock?.release?.().catch(() => {}); ctx.close().catch(() => {});
   }
